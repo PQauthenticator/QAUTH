@@ -1,0 +1,573 @@
+import { createVault, seal, parseAccount } from '../app/vault.js'
+import { chromium } from 'playwright-core'
+import { Readable } from 'node:stream'
+import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+import assert from 'node:assert/strict'
+import QR from 'qrcode'
+process.env.NODE_ENV = 'test'
+if (!process.env.LIVE) process.env.QAUTH_ORIGIN = 'https://qauth.example'
+const { handle } = await import(process.env.BUNDLED ? '../start.mjs' : '../server.js')
+const origin = process.env.QAUTH_ORIGIN || 'http://127.0.0.1:4173'
+const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' })
+const errors = []
+const shot = async (page, name) => {
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png', fullPage: true })
+}
+const button = (p, name) => p.getByRole('button', { name, exact: true }).first().click()
+const see = (p, t) => p.getByText(t, { exact: true }).first().waitFor()
+async function page(mobile, standalone = false) {
+  const p = await browser.newPage({
+    serviceWorkers: process.env.LIVE ? 'allow' : 'block',
+    locale: 'tr-TR',
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1240, height: 820 },
+    isMobile: mobile,
+    hasTouch: mobile,
+  })
+  p.setDefaultTimeout(16000)
+  p.on('pageerror', (e) => {
+    console.error(e)
+    errors.push(e)
+  })
+  // In-process HTTP adapter exercises the actual handler without requiring a listening socket.
+  if (!standalone && !process.env.LIVE)
+    await p.route('**/*', async (route) => {
+      const req = route.request(),
+        url = new URL(req.url())
+      if (url.origin !== origin) return route.abort()
+      const input = Readable.from([req.postData() || ''])
+      Object.assign(input, {
+        method: req.method(),
+        url: url.pathname + url.search,
+        headers: { ...req.headers(), host: url.host },
+        socket: { remoteAddress: '127.0.0.1' },
+      })
+      const headers = {}
+      await handle(input, {
+        setHeader(k, v) {
+          headers[k] = v
+        },
+        writeHead(status, extra) {
+          Object.assign(headers, extra)
+          return {
+            end(body) {
+              return route.fulfill({ status, headers, body: body || '' })
+            },
+          }
+        },
+      })
+    })
+  return p
+}
+async function virtual(p) {
+  const cdp = await p.context().newCDPSession(p)
+  await cdp.send('WebAuthn.enable')
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      ctap2Version: 'ctap2_1',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      hasPrf: true,
+      automaticPresenceSimulation: true,
+    },
+  })
+}
+async function complete(p) {
+  const key = await p.locator('.recovery').innerText()
+  assert.equal(key.replaceAll('-', '').length, 64)
+  await button(p, 'I saved my key')
+  await p.fill('[name=recovery]', 'wrong')
+  await button(p, 'Confirm key')
+  await p.getByRole('alert').waitFor()
+  await p.fill('[name=recovery]', key)
+  await button(p, 'Confirm key')
+  await button(p, 'Create passkey')
+  await button(p, 'Open vault')
+  return key
+}
+try {
+  if (process.env.ABOUT_ONLY) await aboutScenario()
+  else if (process.env.CLOUD_ONLY) await cloudScenario()
+  else {
+    const local = await page(true, true)
+    await local.goto(pathToFileURL(resolve('QAUTH.html')).href)
+    await button(local, 'Try demo accounts')
+    await see(local, 'GitHub')
+    await shot(local, 'codes')
+    await button(local, 'Approvals')
+    await button(local, 'Send test request')
+    await see(local, 'Are you trying to sign in?')
+    await shot(local, 'approval')
+    await button(local, 'Approve')
+    await see(local, 'Sign-in approved')
+    await button(local, 'Exit demo')
+    assert.equal(await local.evaluate(() => localStorage.length), 0)
+    console.log('PASS standalone demo / ML-DSA approval / no persisted demo')
+    const p = await page(true)
+    const localRequests = []
+    p.on('request', (req) => {
+      const path = new URL(req.url()).pathname
+      if (path.startsWith('/api/')) localRequests.push(path)
+    })
+    await p.goto(origin)
+    await see(p, 'Create your vault')
+    assert.equal(await p.locator('html').getAttribute('lang'), 'en')
+    await shot(p, 'welcome')
+    await p.getByRole('link', { name: 'About QAUTH' }).click()
+    await see(p, 'About QAUTH')
+    await p.locator('header .return').click()
+    await see(p, 'Create your vault')
+    await button(p, 'Install QAUTH')
+    await see(p, 'Add to Home Screen')
+    await shot(p, 'install')
+    await button(p, 'Got it')
+
+    await virtual(p)
+    assert.equal(await p.locator('.setup button.primary').innerText(), 'Create local vault')
+    assert.equal(await p.getByRole('button', { name: 'Create QAUTH account' }).count(), 0)
+    await button(p, 'Create local vault')
+    const recovery = await complete(p)
+    await button(p, 'Add account')
+    const buffer = await QR.toBuffer('otpauth://totp/Qauth:alice?secret=JBSWY3DPEHPK3PXP&issuer=Qauth')
+    await p.setInputFiles('input[type=file]', { name: 'otp.png', mimeType: 'image/png', buffer })
+    await p.getByText('QR code scanned', { exact: false }).waitFor()
+    await button(p, 'Save')
+    await see(p, 'alice')
+    assert.match(await p.locator('.digits').innerText(), /^\d{3} \d{3}$/)
+    await button(p, 'Add account')
+    await p.fill('input[placeholder="e.g. GitHub"]', 'Manual')
+    await p.fill('input[type=password]', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')
+    await button(p, 'Save')
+    await see(p, 'Manual')
+    assert.equal(await p.locator('.digits').count(), 2)
+    await button(p, 'Passwords')
+    await button(p, 'Add password')
+    await p.fill('input[placeholder="e.g. GitHub"]', 'Sample')
+    await button(p, 'Generate strong password')
+    const password = await p.locator('input[type=password]').inputValue()
+    assert.equal(password.length, 24)
+    await button(p, 'Save')
+    await see(p, 'Sample')
+    await button(p, 'Lock')
+    await p.reload()
+    const record = await p.evaluate(() => localStorage.getItem('qauth.v1'))
+
+    for (const secret of ['JBSWY3DPEHPK3PXP', 'Sample', password, recovery])
+      assert(!record.includes(secret))
+    assert.equal(JSON.parse(record).v, 2)
+    assert.equal(await p.locator('input[type=password]').count(), 0)
+    if (process.env.LIVE) {
+      await p.waitForFunction(() => navigator.serviceWorker.controller)
+      await p.context().setOffline(true)
+      await p.reload()
+    }
+    await button(p, 'Unlock with passkey')
+    await see(p, 'alice')
+    await p.context().setOffline(false)
+    await button(p, 'Passwords')
+    await button(p, 'Show password')
+    await see(p, password)
+    await button(p, 'Edit')
+    await button(p, 'Delete entry')
+    await button(p, 'Delete permanently')
+    await see(p, 'Save your first password')
+    console.log('PASS QR import / TOTP / password CRUD / reload / PRF unlock')
+    await button(p, 'Settings')
+    await see(p, 'On this device only')
+    const warning = p.getByRole('note', { name: 'Cloud sync is off' })
+    await warning.waitFor()
+    assert.match(await warning.innerText(), /latest encrypted .qauth backup/)
+    assert.match(await warning.innerText(), /matching recovery key/)
+    const localDownload = p.waitForEvent('download')
+    await button(p, 'Download local backup')
+    assert.ok((await localDownload).suggestedFilename().endsWith('.qauth'))
+    for (const width of [320, 390]) {
+      await p.setViewportSize({ width, height: 844 })
+      assert(await warning.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    }
+    await shot(p, 'settings')
+    await button(p, 'Enable cloud sync')
+    await button(p, 'Keep vault local')
+    await button(p, 'Enable cloud sync')
+    await p.fill('[name=recovery]', 'bad-key')
+    await button(p, 'Verify and enable')
+    await p.getByRole('alert').waitFor()
+    await button(p, 'Keep vault local')
+    for (const version of [3, 4]) {
+      const file = await p.evaluate(async (v) => {
+        const { Kdbx, ProtectedValue, Credentials, Consts } = window.kdbxweb
+        const db = Kdbx.create(new Credentials(ProtectedValue.fromString('test-password')), 'Test')
+        db.setVersion(v)
+        if (v === 4) db.setKdf(Consts.KdfId.Argon2id)
+        const entry = db.createEntry(db.getDefaultGroup())
+        entry.fields.set('Title', 'Example ' + v)
+        entry.fields.set('UserName', 'test')
+        entry.fields.set('Password', ProtectedValue.fromString('ImportSecret'))
+        if (v === 4)
+          entry.fields.set(
+            'otp',
+            ProtectedValue.fromString('otpauth://totp/Test:demo?secret=JBSWY3DPEHPK3PXA')
+          )
+        return Array.from(new Uint8Array(await db.save()))
+      }, version)
+      await button(p, 'Import KDBX')
+      await p.setInputFiles('[name=db]', {
+        name: 'test.kdbx',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from(file),
+      })
+      await p.fill('[name=password]', 'test-password')
+      await button(p, 'Review import')
+      await button(p, 'Import entries')
+      await button(p, 'Passwords')
+      await see(p, 'Example ' + version)
+      await button(p, 'Settings')
+    }
+    console.log('PASS client-side KDBX 3 + KDBX 4 Argon2id imports')
+
+    const localCopy = p.waitForEvent('download')
+    await button(p, 'Download backup')
+    await localCopy
+    await p.evaluate(() => window.dispatchEvent(new Event('online')))
+    assert.deepEqual(localRequests, [])
+    console.log(
+      'PASS local setup, edits, reload, cancellation, wrong key, import and backup without API traffic'
+    )
+    const fresh = await page(true)
+    await virtual(fresh)
+    await fresh.goto(origin)
+    await button(fresh, 'Receive a vault')
+    await fresh.locator('details summary').click()
+    const link = await fresh.locator('.linktext').innerText()
+    await button(p, 'Transfer to device')
+    await p.fill('[name=pair]', link)
+    await button(p, 'Compare devices')
+    assert.equal(
+      await fresh.locator('.fingerprint').innerText(),
+      await p.locator('.fingerprint').innerText()
+    )
+    await button(p, 'Numbers match · Approve')
+    await see(p, 'Encrypted copy sent')
+    await button(p, 'Done')
+    await complete(fresh)
+    await see(fresh, 'alice')
+    await button(fresh, 'Passwords')
+    await see(fresh, 'Example 4')
+    console.log('PASS separate-device authenticated and signed transfer')
+    const download = p.waitForEvent('download')
+    await button(p, 'Download backup')
+    const file = await download
+    const other = await page(true)
+    await virtual(other)
+    await other.goto(origin)
+    await button(other, 'Restore backup')
+    await other.setInputFiles('[name=backup]', await file.path())
+    await other.fill('[name=recovery]', recovery)
+    await button(other, 'Verify recovery key')
+    await complete(other)
+    await see(other, 'alice')
+    await button(other, 'Lock')
+    await button(other, 'Use recovery key')
+    await other.fill('[name=recovery]', recovery)
+    await button(other, 'Verify recovery key')
+    await other.getByRole('alert').waitFor()
+    console.log('PASS encrypted backup restore and independent new recovery key')
+    const legacy = await page(false)
+    await virtual(legacy)
+    await legacy.goto(origin)
+    const oldVault = await createVault('legacy-test-password')
+    oldVault.data.codes = [parseAccount('JBSWY3DPEHPK3PXP', 'Legacy account')]
+    const original = await seal(oldVault)
+    await legacy.evaluate((rec) => localStorage.setItem('qauth.v1', rec), original)
+    await legacy.reload()
+    await legacy.fill('[name=pass]', 'legacy-test-password')
+    await button(legacy, 'Verify and upgrade')
+    const moveKey = await legacy.locator('.recovery').innerText()
+    await button(legacy, 'I saved my key')
+    await legacy.fill('[name=recovery]', moveKey)
+    await button(legacy, 'Confirm key')
+    await button(legacy, 'Save for another device')
+    const moved = legacy.waitForEvent('download')
+    await button(legacy, 'Download backup')
+    const { readFile } = await import('node:fs/promises')
+    const { recover } = await import('../app/secure.js')
+    const saved = await readFile(await (await moved).path(), 'utf8')
+    assert.equal((await recover(saved, moveKey)).codes[0].issuer, 'Legacy account')
+    assert.equal(await legacy.evaluate(() => localStorage.getItem('qauth.v1')), original)
+    await button(legacy, 'Done')
+    console.log('PASS portable upgrade without creating a source passkey')
+    await legacy.fill('[name=pass]', 'wrong')
+    await button(legacy, 'Verify and upgrade')
+    await legacy.getByRole('alert').waitFor()
+    await legacy.fill('[name=pass]', 'legacy-test-password')
+    await button(legacy, 'Verify and upgrade')
+    await button(legacy, 'Cancel')
+    assert.equal(await legacy.evaluate(() => localStorage.getItem('qauth.v1')), original)
+    await legacy.fill('[name=pass]', 'legacy-test-password')
+    await button(legacy, 'Verify and upgrade')
+    await complete(legacy)
+    await see(legacy, 'Legacy account')
+    await button(legacy, 'Lock')
+    assert.equal(await legacy.locator('[name=pass]').count(), 0)
+    await button(legacy, 'Unlock with passkey')
+    await see(legacy, 'Legacy account')
+    console.log('PASS failed and cancelled migration, successful upgrade, no password fallback')
+    await button(p, 'Approvals')
+    await button(p, 'Send test request')
+    await button(p, 'Deny')
+    await see(p, 'Sign-in denied')
+    await button(p, 'Start over')
+    await button(p, 'Try another browser')
+    const pair = await p.locator('.pair').innerText()
+    await button(p, 'Lock')
+    const desktop = await page(false)
+    await desktop.goto(origin + '/demo')
+    await button(desktop, 'Start sign-in')
+    await see(desktop, 'Enter your pairing code.')
+    await desktop.fill('[name=pair]', pair)
+    await button(desktop, 'Start sign-in')
+    await p.goto(origin + '/#approvals')
+    await p.reload()
+    await button(p, 'Unlock with passkey')
+    await see(p, 'Are you trying to sign in?')
+    assert.equal(await p.locator('.number').innerText(), await desktop.locator('.number').innerText())
+    await button(p, 'Approve')
+    await see(desktop, 'Sign-in approved')
+    await see(p, 'Sign-in approved')
+    console.log('PASS signed rejection / independent browser contexts / number match / approval')
+    await p.evaluate(() => {
+      const now = Date.now()
+      Date.now = () => now + 121000
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+    await see(p, 'Welcome back')
+    console.log('PASS manual account / inactivity timeout')
+    await desktop.goto(origin)
+    await shot(desktop, 'desktop')
+    await button(desktop, 'Try demo accounts')
+    await see(desktop, 'Google')
+    await shot(desktop, 'desktop-codes')
+    await desktop.getByRole('searchbox').fill('GITHUB')
+    await see(desktop, 'GitHub')
+    await desktop.getByRole('searchbox').fill('')
+    for (const width of [320, 360, 390, 768, 820, 1240]) {
+      await desktop.setViewportSize({ width, height: 820 })
+      assert(await desktop.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    }
+    assert.deepEqual(errors, [])
+    console.log('PASS responsive 320–1240px / no uncaught browser errors')
+  }
+} finally {
+  await browser.close()
+}
+
+async function cloudScenario() {
+  const a = await page(true)
+  const b = await page(true)
+  for (const p of [a, b]) {
+    await virtual(p)
+    p.setDefaultTimeout(30000)
+    await p.goto(origin)
+  }
+  const synced = (p) => p.locator('.cloudbadge').filter({ hasText: 'Synced' }).waitFor()
+  const writes = []
+  a.on('request', (req) => {
+    if (req.url().includes('/api/cloud-')) writes.push(req.postData())
+  })
+  await button(a, 'Create local vault')
+  const code = await complete(a)
+  try {
+    await see(a, 'On this device only')
+    await button(a, 'Settings')
+    await button(a, 'Enable cloud sync')
+    assert.equal(writes.length, 0)
+    await a.fill('[name=recovery]', code)
+    await button(a, 'Verify and enable')
+    await synced(a)
+    await button(a, 'Codes')
+    await button(a, 'Add account')
+    await a.fill('input[placeholder="e.g. GitHub"]', 'Browser fixture')
+    await a.fill('input[type=password]', 'JBSWY3DPEHPK3PXP')
+    await button(a, 'Save')
+    await see(a, 'Browser fixture')
+    await synced(a)
+    assert(writes.length >= 4)
+    for (const secret of [code, 'Browser fixture', 'JBSWY3DPEHPK3PXP'])
+      assert(!JSON.stringify(writes).includes(secret))
+    await button(a, 'Settings')
+    assert.equal(await a.locator('.local-warning').count(), 0)
+    await shot(a, 'cloud-settings')
+    console.log('PASS cloud enrollment, encrypted auto backup, no plaintext in account requests')
+    await button(b, 'Restore cloud account')
+    await b.fill('[name=recovery]', 'F'.repeat(64))
+    await button(b, 'Restore account')
+    await b.getByRole('alert').waitFor()
+    await b.fill('[name=recovery]', code)
+    await button(b, 'Restore account')
+    await button(b, 'Create passkey')
+    await button(b, 'Open vault')
+    await see(b, 'Browser fixture')
+    await synced(b)
+    console.log('PASS recovery on a blank device with only the original account key')
+    await button(b, 'Add account')
+    await b.fill('input[placeholder="e.g. GitHub"]', 'Second device')
+    await b.fill('input[type=password]', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')
+    await button(b, 'Save')
+    await see(b, 'Second device')
+    await synced(b)
+    await button(a, 'Sync now')
+    await button(a, 'Codes')
+    await see(a, 'Second device')
+    await synced(a)
+    console.log('PASS authenticated sync from second device')
+    if (!process.env.LIVE) {
+      await b.context().setOffline(true)
+      async function addPassword(p, label) {
+        await button(p, 'Passwords')
+        await button(p, 'Add password')
+        await p.fill('input[placeholder="e.g. GitHub"]', label)
+        await button(p, 'Generate strong password')
+        await button(p, 'Save')
+        await see(p, label)
+      }
+      await addPassword(b, 'Offline change')
+      await b.locator('.cloudbadge').filter({ hasText: 'Offline' }).waitFor()
+      await addPassword(a, 'Online change')
+      await synced(a)
+      await b.context().setOffline(false)
+      await b.locator('.cloudbadge').filter({ hasText: 'Review changes' }).waitFor()
+      await button(b, 'Settings')
+      await button(b, 'Compare versions')
+      await button(b, 'Use cloud version')
+      await synced(b)
+      await button(b, 'Passwords')
+      await see(b, 'Online change')
+      console.log('PASS offline conflict, explicit choice and reconciliation')
+      const c = await page(true)
+      await virtual(c)
+      await c.goto(origin)
+      await button(c, 'Receive a vault')
+      await c.locator('details summary').click()
+      const link = await c.locator('.linktext').innerText()
+      await button(a, 'Settings')
+      await button(a, 'Transfer to device')
+      await a.fill('[name=pair]', link)
+      await button(a, 'Compare devices')
+      assert.equal(
+        await a.locator('.fingerprint').innerText(),
+        await c.locator('.fingerprint').innerText()
+      )
+      const grant = a.getByRole('checkbox', { name: 'Link this device to cloud sync' })
+      assert.equal(await grant.isChecked(), false)
+      await grant.check()
+      await button(a, 'Approve full account access')
+      await see(a, 'Encrypted copy sent')
+      await button(a, 'Done')
+      await complete(c)
+      await synced(c)
+      await see(c, 'Second device')
+      console.log('PASS cloud account linking by signed encrypted device transfer')
+    }
+    await button(a, 'Settings')
+    await button(a, 'Manage cloud account')
+    await button(a, 'Delete cloud backup')
+    await see(a, 'Enable cloud sync')
+    await see(a, 'Cloud sync is off')
+    await button(a, 'Codes')
+    await see(a, 'Browser fixture')
+    await button(b, 'Settings')
+    await button(b, 'Sync now')
+    await b.locator('.cloudbadge').filter({ hasText: 'Cloud copy missing' }).waitFor()
+    console.log('PASS signed deletion keeps both local copies and stops cloud sync')
+    await button(a, 'Settings')
+    await button(a, 'Enable cloud sync')
+    await a.fill('[name=recovery]', code)
+    await button(a, 'Verify and enable')
+    await synced(a)
+    await button(a, 'Manage cloud account')
+    await button(a, 'Delete cloud backup')
+    await see(a, 'Enable cloud sync')
+    console.log('PASS opt-in from a local vault and cloud cleanup')
+  } catch (error) {
+    if (process.env.LIVE) {
+      // Remove only this run's synthetic account with its in-memory signed credential.
+      const { restoreCloud, request } = await import('../app/sync.js')
+      async function invoke(route, body) {
+        const r = await a.request.post(origin + '/api/cloud-' + route, {
+          data: body,
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+        })
+        assert(r.ok())
+        return r.json()
+      }
+      try {
+        const { cloud } = await restoreCloud(code, origin, invoke)
+        assert((await request(cloud, 'remove', undefined, origin, invoke)).removed)
+        console.log('Removed temporary QA snapshot')
+      } catch {
+        console.log('No accessible QA snapshot to remove')
+      }
+    }
+    throw error
+  }
+  assert.deepEqual(errors, [])
+}
+
+async function aboutScenario() {
+  const p = await page(true)
+  const traffic = []
+  p.on('request', (req) => {
+    if (new URL(req.url()).pathname.startsWith('/api/')) traffic.push(req.method())
+  })
+  await p.goto(origin)
+  const link = p.getByRole('link', { name: 'About QAUTH' })
+  async function checkWidths() {
+    for (const width of [320, 360, 375, 390, 450, 500, 768, 801, 860, 1001, 1240]) {
+      await p.setViewportSize({ width, height: 844 })
+      assert(
+        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        'overflow ' + width
+      )
+      if (!p.url().includes('about.html')) {
+        assert.equal(await link.count(), 1)
+        const rect = await link.boundingBox()
+        assert(rect && rect.y < 80 && rect.x + rect.width > width / 2, 'header ' + width)
+      }
+    }
+  }
+  await checkWidths()
+  await shot(p, 'about-launch-desktop')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await shot(p, 'about-launch')
+  if (process.env.LIVE) {
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await p.context().setOffline(true)
+  }
+  await link.click()
+  await see(p, 'About QAUTH')
+  await p.locator('.jumps a[href="#compare"]').click()
+  assert.equal(await p.locator('tbody tr').count(), 6)
+  await checkWidths()
+  await p.evaluate(() => window.scrollTo(0, 0))
+  await shot(p, 'guide-desktop')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await shot(p, 'guide-mobile')
+  await p.locator('header .return').click()
+  await button(p, 'Try demo accounts')
+  await see(p, 'GitHub')
+  await checkWidths()
+  await link.click()
+  await see(p, 'About QAUTH')
+  await p.locator('footer .return').click()
+  await see(p, 'Create your vault')
+  assert.deepEqual(traffic, [])
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS home and dashboard links, comparison, back links, 320-1240px and no API calls',
+    process.env.LIVE ? 'offline from hosted PWA' : 'local'
+  )
+}
