@@ -5,12 +5,13 @@
   "scripts": {
     "build": "node build.js && node build-worker.js",
     "start": "node server.js",
-    "test": "node --test test/crypto.test.js test/pwa.test.js test/security.test.js test/cloud.test.js",
+    "test": "node --test test/crypto.test.js test/pwa.test.js test/security.test.js test/cloud.test.js test/cloudflare.test.js",
     "test:ui": "node test/browser.js",
     "sync": "npm run build && cap sync",
     "assets": "node native-assets.js",
     "sync:android": "npm run build && cap sync android",
-    "sync:ios": "npm run build && cap sync ios"
+    "sync:ios": "npm run build && cap sync ios",
+    "build:cloudflare": "npm run build && node build-static.mjs"
   },
   "type": "module",
   "dependencies": {

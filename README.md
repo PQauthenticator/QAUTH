@@ -52,3 +52,12 @@ Post-quantum algorithms apply to QAUTH account request signatures, approvals and
 ## Development
 
 Use Node.js 24.7 or later and a local Chrome installation. Run `npm ci`, `npm run build`, `npm test` and `npm run test:ui`. Set CLOUD_ONLY=1 for the cloud enrollment, recovery, sync, conflict and deletion suite. The UI tests use isolated browser contexts with virtual CTAP2 credentials. The standalone HTML supports demo mode only. Use HTTPS or localhost for real passkeys. The hosted worker uses the DB binding and the migrations in drizzle. Never supply production credentials to browser tests.
+
+## Cloudflare deployment
+
+Run `npm run build:cloudflare` after installing dependencies in a clean checkout. This builds the standard app and creates a separate deployment in `.wrangler/qauth/`. Run `npm test` before publishing.
+
+- Use `api.mjs` as the Worker entry point. Serve only the `assets/` subdirectory as static files. It includes security headers and rewrites for `/` and `/demo`.
+- Route `/api/*` to the Worker first. Set both HTML handling and not-found handling to `none`. The deployment uses compatibility date `2026-12-01`.
+- Bind a D1 database as `DB` and apply the migrations in `drizzle/` in order. Configure push secrets separately. Keep credentials, database identifiers and vault data out of Git.
+- The API expects HTTPS on `qauth.tech` or `www.qauth.tech`. For another deployment, update the host list in `api-worker.js` and the corresponding tests. The public push-key endpoint also accepts preview hosts.
