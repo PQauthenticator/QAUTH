@@ -1,7 +1,16 @@
 import { CloudSettings } from './cloud.jsx'
 import { h, Fragment } from 'preact'
 import { useState, useEffect, useRef } from 'preact/hooks'
-import { Bell, Download, Fingerprint, Database, Share, Smartphone, Check, ShieldCheck } from 'lucide'
+import {
+  Bell,
+  Download,
+  Fingerprint,
+  Database,
+  Share,
+  Smartphone,
+  Check,
+  ShieldCheck,
+} from 'lucide'
 import { Icon, Sheet, SecretField } from './ui.jsx'
 import { webApp } from './passkey.js'
 import { SecurityTools } from './devices.jsx'
@@ -69,8 +78,8 @@ export function Install() {
         <Sheet title="Add to Home Screen" close={() => set(false)}>
           {!webApp ? (
             <p>
-              Open the hosted QAUTH website over HTTPS on your phone. This downloaded preview cannot be
-              installed or receive push alerts.
+              Open the hosted QAUTH website over HTTPS on your phone. This downloaded preview cannot
+              be installed or receive push alerts.
             </p>
           ) : (
             <>
@@ -96,7 +105,9 @@ export function Install() {
                     <Icon i={Download} size={18} />
                     Android
                   </h3>
-                  <p>Open in Chrome. Tap the three-dot menu, then Add to Home screen and Install.</p>
+                  <p>
+                    Open in Chrome. Tap the three-dot menu, then Add to Home screen and Install.
+                  </p>
                 </>
               )}
               {!apple && !/Android/.test(navigator.userAgent) && (
@@ -163,7 +174,9 @@ function Alerts() {
         setReady({ reg })
         setEnabled(!!sub)
       })
-      .catch(() => setNote('Push setup is unavailable. Reconnect or check the server configuration.'))
+      .catch(() =>
+        setNote('Push setup is unavailable. Reconnect or check the server configuration.'),
+      )
   }, [])
   async function toggle(test = false) {
     setBusy(true)
@@ -186,7 +199,7 @@ function Alerts() {
         setNote(
           result.accepted
             ? 'The push service accepted your test alert. Check your notifications.'
-            : 'The push service declined the alert. Try enabling alerts again.'
+            : 'The push service declined the alert. Try enabling alerts again.',
         )
       } else if (enabled) {
         localStorage.removeItem('qauth.push')
@@ -202,7 +215,7 @@ function Alerts() {
         const { publicKey } = await post('push-key')
         if (!publicKey) throw Error()
         const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
-          c.charCodeAt(0)
+          c.charCodeAt(0),
         )
         let sub = await manager.getSubscription()
         if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(key)) {
@@ -273,7 +286,7 @@ function ImportSheet({ vault, save, close }) {
         form.db.files[0],
         form.password.value,
         form.keyfile.files[0],
-        vault.data
+        vault.data,
       )
       form.reset()
       set(next)
@@ -282,7 +295,7 @@ function ImportSheet({ vault, save, close }) {
         e.userMessage ||
           (e.message === 'LIMIT'
             ? 'File or key settings exceed the mobile limits.'
-            : 'Could not open this database. Check the password, key file and KDBX format.')
+            : 'Could not open this database. Check the password, key file and KDBX format.'),
       )
     } finally {
       wait(false)
@@ -294,7 +307,8 @@ function ImportSheet({ vault, save, close }) {
         {preview ? (
           <>
             <p>
-              Review the entries before adding them to your vault. Existing items will stay unchanged.
+              Review the entries before adding them to your vault. Existing items will stay
+              unchanged.
             </p>
             <h3>
               {preview.passwords.length} passwords · {preview.codes.length} codes
@@ -304,14 +318,19 @@ function ImportSheet({ vault, save, close }) {
         ) : (
           <>
             <p>
-              Choose a trusted KDBX 3 or 4 database up to 8 MB. Only passwords and standard TOTP links
-              are imported. No files leave this device.
+              Choose a trusted KDBX 3 or 4 database up to 8 MB. Only passwords and standard TOTP
+              links are imported. No files leave this device.
             </p>
             <label>
               Database
               <input type="file" name="db" accept=".kdbx" />
             </label>
-            <SecretField required={false} name="password" label="KeePass password" autoComplete="off" />
+            <SecretField
+              required={false}
+              name="password"
+              label="KeePass password"
+              autoComplete="off"
+            />
             <label>
               Key file (optional)
               <input type="file" name="keyfile" />
@@ -337,9 +356,9 @@ export function Settings({ vault, save, sync }) {
   const [modal, show] = useState('')
   return (
     <div class="settings">
-      <Install />
+      {location.hostname !== 'www.qauth.tech' && <Install />}
       {!vault.demo && <CloudSettings vault={vault} sync={sync} />}
-      {!vault.demo && <SecurityTools vault={vault} />}
+      {!vault.demo && <SecurityTools sync={sync} vault={vault} />}
       {!vault.demo && <Alerts />}
       <section class="setting">
         <h2>
@@ -357,8 +376,8 @@ export function Settings({ vault, save, sync }) {
           Local storage
         </h2>
         <p>
-          QAUTH locks after 2 minutes of inactivity or 30 seconds in the background. Clearing site data
-          deletes the vault. Keep a separate backup.
+          QAUTH locks after 2 minutes of inactivity or 30 seconds in the background. Clearing site
+          data deletes the vault. Keep a separate backup.
         </p>
         <small>QAUTH 0.5 · Test accounts only</small>
       </section>

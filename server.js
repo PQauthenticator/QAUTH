@@ -40,7 +40,7 @@ export async function handle(req, res) {
       req.setEncoding('utf8')
       for await (const s of req) {
         raw += s
-        if (raw.length > (['/api/cloud-request', '/api/copy-send'].includes(req.url) ? 730000 : 16000))
+        if (raw.length > (['/api/cloud-request', '/api/copy-send'].includes(req.url) ? 900000 : 16000))
           throw Error()
       }
       const result = await backend(env, origin, req.url.slice(5), JSON.parse(raw), ip)

@@ -1,4 +1,4 @@
-import { restoreCloud } from './sync.js'
+import { prepareRestore } from './members.js'
 import { Smartphone, CloudDownload } from 'lucide'
 import { h, Fragment } from 'preact'
 import { useEffect, useState, useRef } from 'preact/hooks'
@@ -22,6 +22,7 @@ import { supported, hasPasskey, openWithPasskey } from './passkey.js'
 import { authenticate, createPasskey } from './access.js'
 import {
   commitVault,
+  saveSecure,
   migrationBackup,
   downloadBackup,
   portable,
@@ -48,6 +49,8 @@ export function Welcome({ enter, accounts }) {
     [busy, wait] = useState(false),
     [error, err] = useState(''),
     [pending, set] = useState(null)
+  const [full, setFull] = useState(false)
+  const alternate = location.hostname === 'www.qauth.tech'
   const [copied, copy] = useState(false)
   const { v, record } = source,
     old = v === 1,
@@ -56,6 +59,7 @@ export function Welcome({ enter, accounts }) {
     epoch = useRef(0)
   function reset() {
     epoch.current++
+    setFull(false)
     set(null)
     wait(false)
     err('')
@@ -92,7 +96,7 @@ export function Welcome({ enter, accounts }) {
       active.current = false
       epoch.current++
     },
-    []
+    [],
   )
   function prepare(data, reason) {
     set({ data, code: recoveryCode(), reason })
@@ -108,11 +112,16 @@ export function Welcome({ enter, accounts }) {
       const result = await action()
       if (active.current && now === epoch.current) success(result)
     } catch (e) {
+      if (now === epoch.current && e.message === 'FULL') {
+        setFull(true)
+        err('Ten devices are linked. Remove a device in Settings or explicitly reset links below.')
+        return
+      }
       if (now === epoch.current)
         err(
           e.message === 'NO_PRF'
             ? 'This passkey does not support PRF. Choose another provider or a compatible security key.'
-            : message
+            : message,
         )
     } finally {
       if (now === epoch.current) wait(false)
@@ -122,7 +131,7 @@ export function Welcome({ enter, accounts }) {
     task(
       () => (pass === null ? openWithPasskey(record) : unlock(pass, record)),
       (vault) => prepare(portable(vault.data), 'upgrade'),
-      'Could not verify the previous vault. Check your credentials.'
+      'Could not verify the previous vault. Check your credentials.',
     )
   }
   function verify(e) {
@@ -144,18 +153,27 @@ export function Welcome({ enter, accounts }) {
         set({ backup })
         go('exported')
       },
-      'Could not prepare a backup. Your original vault is unchanged.'
+      'Could not prepare a backup. Your original vault is unchanged.',
     )
   }
   function finish() {
     task(
-      () => createPasskey(pending.data, pending.code),
+      async () => {
+        const checkEpoch = epoch.current
+        const vault = await createPasskey(pending.data, pending.code)
+        if (pending.join) {
+          if (checkEpoch !== epoch.current || !active.current) throw Error()
+          vault.data.cloud = await pending.join()
+          vault.record = await saveSecure(vault)
+        }
+        return vault
+      },
       (vault) => {
         commitVault(record, vault)
         set({ vault })
         go('ready')
       },
-      'Setup did not finish. Use a PRF-compatible passkey and check storage permissions. Your previous vault was not overwritten.'
+      'Setup did not finish. Use a PRF-compatible passkey and check storage permissions. Your previous vault was not overwritten.',
     )
   }
   function restore(e) {
@@ -174,26 +192,27 @@ export function Welcome({ enter, accounts }) {
           go('passkey')
         } else prepare(data, 'restore')
       },
-      'Could not decrypt the vault. Check your recovery key and backup.'
+      'Could not decrypt the vault. Check your recovery key and backup.',
     )
   }
   function cloudRestore(e) {
     e.preventDefault()
     const code = e.currentTarget.recovery.value
+    const replace = !!e.currentTarget.resetLinks?.checked
     task(
-      () => restoreCloud(code),
-      (data) => {
-        set({ data, code, reason: 'resume' })
+      () => prepareRestore(code, location.origin, undefined, replace),
+      ({ entries, join }) => {
+        set({ data: entries, code, join, reason: 'resume' })
         go('passkey')
       },
-      'Could not restore a cloud account. Check your connection and the original account recovery key.'
+      'Could not restore a cloud account. Check your connection and the original account recovery key. If ten devices are linked, remove one first.',
     )
   }
   function demo() {
     const data = {
       identity: createIdentity(),
       codes: accounts.map(([issuer]) =>
-        parseAccount(new Secret({ size: 20 }).base32, issuer, 'demo@qauth.test')
+        parseAccount(new Secret({ size: 20 }).base32, issuer, 'demo@qauth.test'),
       ),
       passwords: [
         {
@@ -214,7 +233,7 @@ export function Welcome({ enter, accounts }) {
         task(
           () => authenticate(record),
           enter,
-          'Could not verify your passkey. Try again or use your recovery key.'
+          'Could not verify your passkey. Try again or use your recovery key.',
         )
       }
     >
@@ -229,7 +248,7 @@ export function Welcome({ enter, accounts }) {
         <div class="row">
           <Brand />
           <div class="home-actions">
-            <Install />
+            {!alternate && <Install />}
             {stage === 'home' && <AboutLink />}
           </div>
         </div>
@@ -252,7 +271,35 @@ export function Welcome({ enter, accounts }) {
               <Icon i={locked ? LockKeyhole : ShieldCheck} size={16} />
               {locked ? 'VAULT LOCKED' : old ? 'VAULT UPGRADE' : 'LOCAL BY DEFAULT'}
             </div>
-            {v === -1 ? (
+            {alternate && v > 0 && (
+              <aside class="local-warning" role="note">
+                <strong>This vault is on www.qauth.tech</strong>
+                <p>
+                  Unlock here and download a fresh encrypted backup from Settings. Keep this
+                  installation and its recovery key until you have verified the restore at
+                  qauth.tech.
+                </p>
+              </aside>
+            )}
+            {alternate && v === 0 ? (
+              <>
+                <h1>Open QAUTH</h1>
+                <p>
+                  Use qauth.tech for new vaults. This www address keeps separate storage for earlier
+                  installations.
+                </p>
+                <a class="primary wide origin-link" href="https://qauth.tech/" rel="noreferrer">
+                  Continue to qauth.tech
+                </a>
+                <p>
+                  Already used cloud sync on www.qauth.tech? Recover here first, then export an
+                  encrypted backup.
+                </p>
+                <button class="link wide" disabled={!supported} onClick={() => go('cloud')}>
+                  Recover previous www account
+                </button>
+              </>
+            ) : v === -1 ? (
               <>
                 <h1>Vault unavailable</h1>
                 <p>Check your browser storage. Existing data has not been changed.</p>
@@ -262,8 +309,8 @@ export function Welcome({ enter, accounts }) {
                 <h1>Upgrade your vault</h1>
                 <p>
                   Verify your existing vault once. Then save your recovery key and create a passkey.
-                  Your current vault stays in place until setup succeeds. You can also save an encrypted
-                  backup for a compatible device.
+                  Your current vault stays in place until setup succeeds. You can also save an
+                  encrypted backup for a compatible device.
                 </p>
                 {hasPasskey() && (
                   <button class="secondary wide" disabled={busy} onClick={() => migrate(null)}>
@@ -347,6 +394,19 @@ export function Welcome({ enter, accounts }) {
                   <Icon i={CloudDownload} size={17} />
                   Restore cloud account
                 </button>
+                {location.hostname === 'qauth.tech' && (
+                  <details class="origin-help">
+                    <summary>Used QAUTH at another address?</summary>
+                    <p>
+                      Open the original installation, download a fresh backup in Settings, then
+                      restore it here. Keep your original vault until you have verified the copy.
+                      Cloud recovery depends on the address.
+                    </p>
+                    <a class="link" href="https://www.qauth.tech/" rel="noreferrer">
+                      Open previous www installation
+                    </a>
+                  </details>
+                )}
                 <button class="link wide try" onClick={demo}>
                   Try demo accounts
                 </button>
@@ -369,7 +429,8 @@ export function Welcome({ enter, accounts }) {
             <h2>Restore cloud account</h2>
             <p>
               For existing cloud accounts only. Enter the original account recovery key. This device
-              will sign in and decrypt your latest synced vault. Then create a passkey here.
+              will sign in and decrypt your latest synced vault. Create a passkey to finish linking
+              this device.
             </p>
             <form onSubmit={cloudRestore} autoComplete="off">
               <SecretField
@@ -378,13 +439,22 @@ export function Welcome({ enter, accounts }) {
                 spellCheck={false}
                 autoComplete="off"
               />
+              {full && (
+                <label class="grantcloud">
+                  <input type="checkbox" name="resetLinks" />
+                  Remove all previous cloud device links and rotate the encryption key after
+                  creating this passkey. Local copies remain.
+                </label>
+              )}
               <button class="primary wide" disabled={busy}>
                 {busy ? 'Restoring…' : 'Restore account'}
               </button>
             </form>
           </>
         )}
-        {stage === 'receive' && <Receive close={reset} done={(data) => prepare(data, 'transfer')} />}
+        {stage === 'receive' && (
+          <Receive close={reset} done={(data) => prepare(data, 'transfer')} />
+        )}
         {stage === 'restore' && (
           <>
             <h2>{locked ? 'Recover this vault' : 'Restore a backup'}</h2>
@@ -400,7 +470,12 @@ export function Welcome({ enter, accounts }) {
                   <input type="file" name="backup" accept=".qauth,application/octet-stream" />
                 </label>
               )}
-              <SecretField label="Recovery key" name="recovery" spellCheck={false} autoComplete="off" />
+              <SecretField
+                label="Recovery key"
+                name="recovery"
+                spellCheck={false}
+                autoComplete="off"
+              />
               <button class="primary wide" disabled={busy}>
                 Verify recovery key
               </button>
@@ -413,8 +488,8 @@ export function Welcome({ enter, accounts }) {
             <h2>Save your recovery key</h2>
             {pending.reason !== 'new' && (
               <p class="mint">
-                {pending.data.codes.length} codes and {pending.data.passwords.length} passwords ready.
-                This device will have new keys.
+                {pending.data.codes.length} codes and {pending.data.passwords.length} passwords
+                ready. This device will have new keys.
               </p>
             )}
             <p>
@@ -458,7 +533,12 @@ export function Welcome({ enter, accounts }) {
             <h2>Confirm your key</h2>
             <p>Enter all eight groups to check that you saved the right key.</p>
             <form onSubmit={verify}>
-              <SecretField name="recovery" label="Recovery key" autoComplete="off" spellCheck={false} />
+              <SecretField
+                name="recovery"
+                label="Recovery key"
+                autoComplete="off"
+                spellCheck={false}
+              />
               <button class="primary wide" disabled={busy}>
                 Confirm key
               </button>
@@ -479,13 +559,13 @@ export function Welcome({ enter, accounts }) {
             <div class="tag">STEP 3 OF 3</div>
             <h2>Set up your passkey</h2>
             <p>
-              Create a passkey, then verify it when prompted. Choose the same passkey both times. Your
-              provider must support PRF.
+              Create a passkey, then verify it when prompted. Choose the same passkey both times.
+              Your provider must support PRF.
             </p>
             {old && (
               <p>
-                Completing this upgrade replaces password access on this device. Old backup copies are
-                unaffected.
+                Completing this upgrade replaces password access on this device. Old backup copies
+                are unaffected.
               </p>
             )}
             <button class="primary wide" onClick={finish} disabled={busy || !supported}>
@@ -498,8 +578,8 @@ export function Welcome({ enter, accounts }) {
           <>
             <h2>Move to another device</h2>
             <p>
-              Download this encrypted copy. Choose Restore backup on the new device and enter the key
-              you just saved. Your previous vault is unchanged.
+              Download this encrypted copy. Choose Restore backup on the new device and enter the
+              key you just saved. Your previous vault is unchanged.
             </p>
             <button class="primary wide" onClick={() => downloadBackup(pending.backup)}>
               <Icon i={Download} />

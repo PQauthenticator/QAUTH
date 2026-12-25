@@ -1,32 +1,11 @@
-import { token, check } from '../sdk/shared.js'
-import { accountId, accountSecret, sealEntries, openEntries, signRequest } from '../sdk/account.js'
-import { recoveryBytes, portable } from './secure.js'
-export async function linkFor(code, origin = location.origin) {
-  const secret = await accountSecret(recoveryBytes(code), origin)
-  return {
-    secret,
-    id: await accountId(secret, origin),
-    generation: token(),
-    rev: 0,
-    dirty: token(),
-    updated: 0,
-  }
-}
-async function post(route, body) {
-  const r = await fetch('/api/cloud-' + route, {
-    method: 'POST',
-    credentials: 'omit',
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15000),
-  })
-  if (!r.ok) throw Error('UNAVAILABLE')
-  return r.json()
-}
+import { signed, incoming } from './members.js'
+import { check } from '../sdk/shared.js'
+import { openEntries, sealEntries } from '../sdk/account.js'
+import { portable } from './secure.js'
+import { post, linkFor, legacyRequest } from './transport.js'
+export { linkFor }
 export async function request(link, op, packet, origin = location.origin, call = post) {
-  const challenge = await call('challenge', { id: link.id })
-  return call('request', await signRequest(origin, link, challenge, op, packet))
+  return (link.v === 2 ? signed : legacyRequest)(link, op, packet, origin, call)
 }
 const clean = (link, row) => ({
   ...link,
@@ -36,6 +15,7 @@ const clean = (link, row) => ({
   dirty: null,
 })
 async function unpack(origin, link, row) {
+  if (link.v === 2) link = await incoming(origin, link, row)
   const data = await openEntries(origin, link, row)
   return { entries: portable(data), commit: data.commit, cloud: clean(link, row) }
 }

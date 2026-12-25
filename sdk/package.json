@@ -1,1 +1,17 @@
-{"name":"@qauth/sdk","type":"module","version":"0.1.0","exports":{".":"./index.js","./device":"./device.js"},"dependencies":{"@noble/post-quantum":"0.8.1"},"engines":{"node":">=22"}}
+{
+  "name": "@qauth/sdk",
+  "type": "module",
+  "version": "0.2.0",
+  "exports": {
+    ".": "./index.js",
+    "./device": "./device.js",
+    "./service": "./service.js",
+    "./enrollment": "./enrollment.js"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -6,7 +6,10 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import QR from 'qrcode'
 process.env.NODE_ENV = 'test'
-if (!process.env.LIVE) process.env.QAUTH_ORIGIN = 'https://qauth.example'
+if (!process.env.LIVE)
+  process.env.QAUTH_ORIGIN = process.env.ALIAS_ONLY
+    ? 'https://www.qauth.tech'
+    : 'https://qauth.example'
 const { handle } = await import(process.env.BUNDLED ? '../start.mjs' : '../server.js')
 const origin = process.env.QAUTH_ORIGIN || 'http://127.0.0.1:4173'
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' })
@@ -90,7 +93,34 @@ async function complete(p) {
   return key
 }
 try {
-  if (process.env.ABOUT_ONLY) await aboutScenario()
+  if (process.env.ALIAS_ONLY && !process.env.LIVE) {
+    const p = await page(true)
+    await virtual(p)
+    await p.goto(origin)
+    await see(p, 'Continue to qauth.tech')
+    assert.equal(await p.locator('.origin-link').getAttribute('href'), 'https://qauth.tech/')
+    assert.equal(await p.getByRole('button', { name: 'Create local vault' }).count(), 0)
+    const legacy = await createVault('alias-synthetic-password')
+    legacy.data.codes = [parseAccount('JBSWY3DPEHPK3PXP', 'Existing account')]
+    const record = await seal(legacy)
+    await p.evaluate((value) => localStorage.setItem('qauth.v1', value), record)
+    await p.reload()
+    await see(p, 'This vault is on www.qauth.tech')
+    await p.fill('[name=pass]', 'alias-synthetic-password')
+    await button(p, 'Verify and upgrade')
+    await complete(p)
+    await see(p, 'Existing account')
+    await button(p, 'Lock')
+    await p.reload()
+    await button(p, 'Unlock with passkey')
+    await button(p, 'Backup settings')
+    const saved = p.waitForEvent('download')
+    await button(p, 'Download backup')
+    assert((await saved).suggestedFilename().endsWith('.qauth'))
+    assert.equal(await p.getByRole('button', { name: 'Enable cloud sync' }).count(), 0)
+    assert.deepEqual(errors, [])
+    console.log('PASS www new-install handoff, existing vault upgrade, unlock and export')
+  } else if (process.env.ABOUT_ONLY) await aboutScenario()
   else if (process.env.CLOUD_ONLY) await cloudScenario()
   else {
     const local = await page(true, true)
@@ -132,7 +162,9 @@ try {
     await button(p, 'Create local vault')
     const recovery = await complete(p)
     await button(p, 'Add account')
-    const buffer = await QR.toBuffer('otpauth://totp/Qauth:alice?secret=JBSWY3DPEHPK3PXP&issuer=Qauth')
+    const buffer = await QR.toBuffer(
+      'otpauth://totp/Qauth:alice?secret=JBSWY3DPEHPK3PXP&issuer=Qauth',
+    )
     await p.setInputFiles('input[type=file]', { name: 'otp.png', mimeType: 'image/png', buffer })
     await p.getByText('QR code scanned', { exact: false }).waitFor()
     await button(p, 'Save')
@@ -210,7 +242,7 @@ try {
         if (v === 4)
           entry.fields.set(
             'otp',
-            ProtectedValue.fromString('otpauth://totp/Test:demo?secret=JBSWY3DPEHPK3PXA')
+            ProtectedValue.fromString('otpauth://totp/Test:demo?secret=JBSWY3DPEHPK3PXA'),
           )
         return Array.from(new Uint8Array(await db.save()))
       }, version)
@@ -235,7 +267,7 @@ try {
     await p.evaluate(() => window.dispatchEvent(new Event('online')))
     assert.deepEqual(localRequests, [])
     console.log(
-      'PASS local setup, edits, reload, cancellation, wrong key, import and backup without API traffic'
+      'PASS local setup, edits, reload, cancellation, wrong key, import and backup without API traffic',
     )
     const fresh = await page(true)
     await virtual(fresh)
@@ -248,7 +280,7 @@ try {
     await button(p, 'Compare devices')
     assert.equal(
       await fresh.locator('.fingerprint').innerText(),
-      await p.locator('.fingerprint').innerText()
+      await p.locator('.fingerprint').innerText(),
     )
     await button(p, 'Numbers match · Approve')
     await see(p, 'Encrypted copy sent')
@@ -334,7 +366,10 @@ try {
     await p.reload()
     await button(p, 'Unlock with passkey')
     await see(p, 'Are you trying to sign in?')
-    assert.equal(await p.locator('.number').innerText(), await desktop.locator('.number').innerText())
+    assert.equal(
+      await p.locator('.number').innerText(),
+      await desktop.locator('.number').innerText(),
+    )
     await button(p, 'Approve')
     await see(desktop, 'Sign-in approved')
     await see(p, 'Sign-in approved')
@@ -356,7 +391,9 @@ try {
     await desktop.getByRole('searchbox').fill('')
     for (const width of [320, 360, 390, 768, 820, 1240]) {
       await desktop.setViewportSize({ width, height: 820 })
-      assert(await desktop.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      assert(
+        await desktop.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      )
     }
     assert.deepEqual(errors, [])
     console.log('PASS responsive 320–1240px / no uncaught browser errors')
@@ -459,22 +496,37 @@ async function cloudScenario() {
       await button(a, 'Compare devices')
       assert.equal(
         await a.locator('.fingerprint').innerText(),
-        await c.locator('.fingerprint').innerText()
+        await c.locator('.fingerprint').innerText(),
       )
       const grant = a.getByRole('checkbox', { name: 'Link this device to cloud sync' })
       assert.equal(await grant.isChecked(), false)
       await grant.check()
-      await button(a, 'Approve full account access')
+      await a.fill('[name=admin]', code)
+      await button(a, 'Approve cloud link')
       await see(a, 'Encrypted copy sent')
       await button(a, 'Done')
       await complete(c)
       await synced(c)
       await see(c, 'Second device')
       console.log('PASS cloud account linking by signed encrypted device transfer')
+      await button(a, 'Manage cloud account')
+      await a.locator('.member-row button').last().click()
+      await a.fill('[name=admin]', code)
+      await button(a, 'Confirm change')
+      await a.getByRole('button', { name: 'Manage cloud account' }).waitFor()
+      await button(c, 'Settings')
+      await button(c, 'Sync now')
+      await c.locator('.cloudbadge').filter({ hasText: 'Device access removed' }).waitFor()
+      await button(b, 'Settings')
+      await button(b, 'Sync now')
+      await synced(b)
+      console.log('PASS removed device stops syncing, other device stays active')
     }
     await button(a, 'Settings')
     await button(a, 'Manage cloud account')
     await button(a, 'Delete cloud backup')
+    await a.fill('[name=admin]', code)
+    await button(a, 'Confirm change')
     await see(a, 'Enable cloud sync')
     await see(a, 'Cloud sync is off')
     await button(a, 'Codes')
@@ -490,12 +542,14 @@ async function cloudScenario() {
     await synced(a)
     await button(a, 'Manage cloud account')
     await button(a, 'Delete cloud backup')
+    await a.fill('[name=admin]', code)
+    await button(a, 'Confirm change')
     await see(a, 'Enable cloud sync')
     console.log('PASS opt-in from a local vault and cloud cleanup')
   } catch (error) {
     if (process.env.LIVE) {
       // Remove only this run's synthetic account with its in-memory signed credential.
-      const { restoreCloud, request } = await import('../app/sync.js')
+      const { restoreProtected, manage } = await import('../app/members.js')
       async function invoke(route, body) {
         const r = await a.request.post(origin + '/api/cloud-' + route, {
           data: body,
@@ -505,8 +559,8 @@ async function cloudScenario() {
         return r.json()
       }
       try {
-        const { cloud } = await restoreCloud(code, origin, invoke)
-        assert((await request(cloud, 'remove', undefined, origin, invoke)).removed)
+        const recovered = await restoreProtected(code, origin, invoke)
+        await manage(code, recovered, 'remove', null, origin, invoke)
         console.log('Removed temporary QA snapshot')
       } catch {
         console.log('No accessible QA snapshot to remove')
@@ -530,7 +584,7 @@ async function aboutScenario() {
       await p.setViewportSize({ width, height: 844 })
       assert(
         await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        'overflow ' + width
+        'overflow ' + width,
       )
       if (!p.url().includes('about.html')) {
         assert.equal(await link.count(), 1)
@@ -568,6 +622,6 @@ async function aboutScenario() {
   assert.deepEqual(errors, [])
   console.log(
     'PASS home and dashboard links, comparison, back links, 320-1240px and no API calls',
-    process.env.LIVE ? 'offline from hosted PWA' : 'local'
+    process.env.LIVE ? 'offline from hosted PWA' : 'local',
   )
 }

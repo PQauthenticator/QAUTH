@@ -23,7 +23,7 @@ export default {
           req.headers.get('Content-Type') !== 'application/json'
         )
           return fail(403)
-        const limit = ['/api/cloud-request', '/api/copy-send'].includes(url.pathname) ? 730000 : 16000
+        const limit = ['/api/cloud-request', '/api/copy-send'].includes(url.pathname) ? 900000 : 16000
         if (Number(req.headers.get('Content-Length')) > limit) return fail(413)
         const data = await req.text()
         if (data.length > limit) return fail(413)

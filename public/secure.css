@@ -328,3 +328,11 @@
     gap: 6px;
   }
 }
+
+.origin-link{display:flex;align-items:center;justify-content:center;text-decoration:none;padding:14px 12px;border-radius:14px}
+.origin-help{margin:12px 0;font-size:.88rem;line-height:1.6}
+.origin-help summary{cursor:pointer}
+.member-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #828f9638;gap:8px;flex-wrap:wrap}
+.member-row small{display:block;margin-top:5px}
+.member-row .link{color:#ffab9c}
+.member-row strong{font-family:monospace;overflow-wrap:anywhere}

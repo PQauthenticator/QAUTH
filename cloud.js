@@ -1,3 +1,4 @@
+import { memberRequest } from './membership.js'
 import { identifier, limit, proof } from './sdk/account.js'
 import { check, decode, dsa, encode, random } from './sdk/shared.js'
 export async function cloud(origin, path, p, stmt, rate) {
@@ -13,19 +14,25 @@ export async function cloud(origin, path, p, stmt, rate) {
       'INSERT INTO qauth_challenge (nonce,account,expires) VALUES(?,?,?)',
       nonce,
       p.id,
-      expires
+      expires,
     ).run()
     return { nonce, expires }
   }
-  check(path === 'cloud-request' && ['read', 'write', 'remove'].includes(p.op))
+  check(
+    path === 'cloud-request' &&
+      (['read', 'write', 'remove'].includes(p.op) || (p.v === 2 && p.op === 'manage')),
+  )
   check(Number.isSafeInteger(p.rev) && p.rev >= 0 && p.rev < Number.MAX_SAFE_INTEGER)
   check(typeof p.generation === 'string' && /^[a-zA-Z0-9_-]{32}$/.test(p.generation))
   decode(p.nonce, 32)
   check(Number.isSafeInteger(p.expires) && p.expires > now && p.expires <= now + 60000)
+  if (p.v === 2) return memberRequest(origin, p, stmt, rate)
   check((await identifier(p.pub)) === p.id)
   if (p.op === 'write') {
     check(
-      typeof p.packet?.body === 'string' && p.packet.body.length <= limit && p.packet.body.length >= 64
+      typeof p.packet?.body === 'string' &&
+        p.packet.body.length <= limit &&
+        p.packet.body.length >= 64,
     )
     decode(p.packet.iv, 12)
     decode(p.packet.body)
@@ -34,23 +41,23 @@ export async function cloud(origin, path, p, stmt, rate) {
     dsa.verify(
       decode(p.signature, dsa.lengths.signature),
       await proof(origin, p),
-      decode(p.pub, dsa.lengths.publicKey)
-    )
+      decode(p.pub, dsa.lengths.publicKey),
+    ),
   )
   const used = await stmt(
     'DELETE FROM qauth_challenge WHERE nonce=? AND account=? AND expires=? AND expires>? RETURNING account',
     p.nonce,
     p.id,
     p.expires,
-    Date.now()
+    Date.now(),
   ).first()
   check(used)
   if (p.op === 'read') {
     const row = await stmt(
-      'SELECT generation,revision, CASE WHEN revision=? AND generation=? THEN NULL ELSE packet END AS packet, updated FROM qauth_cloud WHERE account=?',
+      "SELECT generation,revision, CASE WHEN revision=? AND generation=? THEN NULL ELSE packet END AS packet, updated FROM qauth_cloud WHERE account=? AND json_extract(packet, '$.policy') IS NULL",
       p.rev,
       p.generation,
-      p.id
+      p.id,
     ).first()
     if (!row) return { missing: true }
     return {
@@ -63,10 +70,10 @@ export async function cloud(origin, path, p, stmt, rate) {
   if (p.op === 'remove') {
     check(p.rev > 0)
     const r = await stmt(
-      'DELETE FROM qauth_cloud WHERE account=? AND revision=? AND generation=?',
+      "DELETE FROM qauth_cloud WHERE account=? AND revision=? AND generation=? AND json_extract(packet, '$.policy') IS NULL",
       p.id,
       p.rev,
-      p.generation
+      p.generation,
     ).run()
     return { removed: r.meta.changes === 1 }
   }
@@ -80,15 +87,15 @@ export async function cloud(origin, path, p, stmt, rate) {
           p.id,
           p.generation,
           body,
-          now
+          now,
         ).run()
       : await stmt(
-          'UPDATE qauth_cloud SET packet=?,revision=revision+1,updated=? WHERE account=? AND revision=? AND generation=?',
+          "UPDATE qauth_cloud SET packet=?,revision=revision+1,updated=? WHERE account=? AND revision=? AND generation=? AND json_extract(packet, '$.policy') IS NULL",
           body,
           now,
           p.id,
           p.rev,
-          p.generation
+          p.generation,
         ).run()
   return r.meta.changes === 1
     ? { generation: p.generation, rev: p.rev + 1, updated: now }

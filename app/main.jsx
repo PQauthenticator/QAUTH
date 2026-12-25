@@ -56,7 +56,7 @@ function Entry({ item, password, notify, edit }) {
   const remaining = period - (Math.floor(time / 1000) % period)
   const value = useMemo(
     () => (password ? item.password : codeAt(item, time)),
-    [item, password, Math.floor(time / 1000 / period)]
+    [item, password, Math.floor(time / 1000 / period)],
   )
   const logo = demoAccounts.find((a) => a[0] === item.issuer)?.[1] || (password ? KeyRound : Globe)
   const colour = demoAccounts.findIndex((a) => a[0] === item.issuer) + 1
@@ -110,14 +110,18 @@ function Entry({ item, password, notify, edit }) {
             {remaining}
           </div>
         )}
-        <CopyButton value={value} title={password ? 'Copy password' : 'Copy code'} notify={notify} />
+        <CopyButton
+          value={value}
+          title={password ? 'Copy password' : 'Copy code'}
+          notify={notify}
+        />
       </div>
     </article>
   )
 }
 function Dashboard({ vault, exit, notify }) {
   const [tab, select] = useState(
-      location.hash === '#approvals' ? 1 : location.hash === '#passwords' ? 2 : 0
+      location.hash === '#approvals' ? 1 : location.hash === '#passwords' ? 2 : 0,
     ),
     [query, search] = useState(''),
     [editor, edit] = useState(null)
@@ -149,7 +153,9 @@ function Dashboard({ vault, exit, notify }) {
     key = password ? 'passwords' : 'codes',
     list = data[key]
   const hits = list.filter((x) =>
-    (x.issuer + ' ' + x.label).toLocaleLowerCase('en').includes(query.trim().toLocaleLowerCase('en'))
+    (x.issuer + ' ' + x.label)
+      .toLocaleLowerCase('en')
+      .includes(query.trim().toLocaleLowerCase('en')),
   )
   useEffect(() => {
     let last = Date.now(),
@@ -208,7 +214,7 @@ function Dashboard({ vault, exit, notify }) {
         codes: [...items.codes, ...data.codes],
         passwords: [...items.passwords, ...data.passwords],
       },
-      'Import complete'
+      'Import complete',
     )
   }
   async function commit(next, expected) {
@@ -283,6 +289,22 @@ function Dashboard({ vault, exit, notify }) {
             <i />
             Demo mode · Changes won’t be saved
           </div>
+        )}
+        {location.hostname === 'www.qauth.tech' && !vault.demo && (
+          <aside class="local-warning" role="note">
+            <strong>Previous www installation</strong>
+            <p>
+              Download an encrypted backup in Settings. Restore at qauth.tech before retiring this
+              copy. Keep the new recovery key and enable sync there if needed.
+            </p>
+            <button class="link" onClick={() => select(3)}>
+              Backup settings
+            </button>
+            {' / '}
+            <a class="link" href="https://qauth.tech/" rel="noreferrer" target="_blank">
+              Open qauth.tech
+            </a>
+          </aside>
         )}
         {!vault.demo && <CloudBadge sync={sync} show={() => select(3)} />}
         <div class="row heading">

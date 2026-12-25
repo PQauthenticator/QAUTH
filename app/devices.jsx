@@ -1,10 +1,21 @@
 import { h, Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import QRCode from 'qrcode'
-import { ShieldCheck, Download, ScanQrCode, Smartphone, FileKey2, Check, Copy, RefreshCw } from 'lucide'
+import {
+  ShieldCheck,
+  Download,
+  ScanQrCode,
+  Smartphone,
+  FileKey2,
+  Check,
+  Copy,
+  RefreshCw,
+} from 'lucide'
 import { Icon, Sheet, useTime } from './ui.jsx'
 import { CameraView } from './editor.jsx'
-import { accountId } from '../sdk/account.js'
+import { identifier } from '../sdk/account.js'
+import { manage } from './members.js'
+import { SecretField } from './ui.jsx'
 import { authenticate } from './access.js'
 import { downloadBackup, portable } from './secure.js'
 import { createInvite, parseLink, verifyOffer, sendCopy, receiveCopy } from '../sdk/transfer.js'
@@ -48,16 +59,19 @@ export function Receive({ done, close }) {
         const result = await receiveCopy(session, packet)
         const data = portable(result)
         if (result.cloud) {
-          const { secret, id, rev, updated, dirty, generation } = result.cloud
+          const c = result.cloud
           if (
-            dirty ||
-            !Number.isSafeInteger(rev) ||
-            rev < 1 ||
-            !/^[a-zA-Z0-9_-]{32}$/.test(generation) ||
-            (await accountId(secret, location.origin)) !== id
+            c.v !== 2 ||
+            c.dirty ||
+            !Number.isSafeInteger(c.rev) ||
+            c.rev < 1 ||
+            !/^[a-zA-Z0-9_-]{32}$/.test(c.generation) ||
+            !Array.isArray(c.devices) ||
+            !c.devices.some((m) => m.id === c.device) ||
+            (await identifier(c.member.publicKeys.dsa)) !== c.device
           )
             throw Error()
-          data.cloud = { secret, id, rev, updated, generation, dirty: null }
+          data.cloud = c
         }
         if (!stopped) onDone.current(data)
       } catch {
@@ -137,7 +151,7 @@ export function Receive({ done, close }) {
     </div>
   )
 }
-function Send({ vault, close }) {
+function Send({ vault, close, sync }) {
   const [target, set] = useState(null),
     [scan, camera] = useState(false),
     [busy, wait] = useState(false),
@@ -149,7 +163,7 @@ function Send({ vault, close }) {
     () => () => {
       active.current = false
     },
-    []
+    [],
   )
   async function lookup(text) {
     camera(false)
@@ -166,7 +180,9 @@ function Send({ vault, close }) {
       wait(false)
     }
   }
-  async function approve() {
+  async function approve(e) {
+    e.preventDefault()
+    const code = e.currentTarget.admin?.value
     wait(true)
     err('')
     try {
@@ -175,6 +191,12 @@ function Send({ vault, close }) {
       const { link, offer } = target
       if (linkCloud && (!data.cloud || data.cloud.dirty)) throw Error()
       if (!linkCloud) delete data.cloud
+      else {
+        const result = await manage(code, data, 'add')
+        if (!active.current) return
+        await sync.apply({ ...vault.data, cloud: result.cloud })
+        data.cloud = result.grant
+      }
       const packet = await sendCopy(location.origin, link, offer, data)
       if (!active.current) return
       if (packet.body.length >= 720000) {
@@ -184,18 +206,23 @@ function Send({ vault, close }) {
       await call('send', { id: link.id, write: link.write, packet })
       finish(true)
     } catch {
-      err('Could not approve. Check your passkey and the transfer timer.')
+      err(
+        'Could not finish. Check the key, sync and timer. Remove any unfinished registration in Manage cloud account.',
+      )
     } finally {
       wait(false)
     }
   }
   return (
-    <Sheet title={sent ? 'Encrypted copy sent' : 'Transfer to device'} close={() => !busy && close()}>
+    <Sheet
+      title={sent ? 'Encrypted copy sent' : 'Transfer to device'}
+      close={() => !busy && close()}
+    >
       {sent ? (
         <>
           <p>
             {linkCloud
-              ? 'Finish setup on your new device. Both devices will have full access to the same cloud account.'
+              ? 'Finish setup on the new device. Remove any unfinished registration in Manage cloud account.'
               : 'Finish setup on your new device. This copy stays local on the new device.'}
           </p>
           <button class="primary wide" onClick={close}>
@@ -210,7 +237,7 @@ function Send({ vault, close }) {
             This sends a copy of {vault.data.codes.length} codes and {vault.data.passwords.length}{' '}
             passwords. Your private device keys stay here.
           </p>
-          {vault.data.cloud && (
+          {vault.data.cloud?.v === 2 && (
             <label class="grantcloud">
               <input
                 type="checkbox"
@@ -221,16 +248,25 @@ function Send({ vault, close }) {
               Link this device to cloud sync
             </label>
           )}
-          {linkCloud && (
-            <p class="danger">
-              Only approve your own device. It will be able to read, change and delete your cloud vault.
-              Individual device revocation is unavailable.
-            </p>
-          )}
-          <TimeLeft until={target.offer.expires} />
-          <button disabled={busy} class="primary wide" onClick={approve}>
-            {linkCloud ? 'Approve full account access' : 'Numbers match · Approve'}
-          </button>
+          <form onSubmit={approve} autoComplete="off">
+            {linkCloud && (
+              <>
+                <p>
+                  Only link a device you control. It can read and update this account until removed.
+                </p>
+                <SecretField
+                  name="admin"
+                  label="Original account recovery key"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </>
+            )}
+            <TimeLeft until={target.offer.expires} />
+            <button type="submit" disabled={busy} class="primary wide">
+              {linkCloud ? 'Approve cloud link' : 'Numbers match \u00b7 Approve'}
+            </button>
+          </form>
           <button class="link wide" disabled={busy} onClick={close}>
             Cancel
           </button>
@@ -251,8 +287,8 @@ function Send({ vault, close }) {
       ) : (
         <>
           <p>
-            Open QAUTH on the new device and choose Receive a vault. Never scan a code sent by someone
-            else.
+            Open QAUTH on the new device and choose Receive a vault. Never scan a code sent by
+            someone else.
           </p>
           <button
             class="secondary wide"
@@ -296,7 +332,7 @@ function Send({ vault, close }) {
     </Sheet>
   )
 }
-export function SecurityTools({ vault }) {
+export function SecurityTools({ vault, sync }) {
   const [send, show] = useState(false),
     [note, set] = useState('')
   return (
@@ -306,7 +342,9 @@ export function SecurityTools({ vault }) {
           <Icon i={ShieldCheck} />
           Passkey required
         </h2>
-        <p>Device verification unlocks your vault. Keep your recovery key separate from your backup.</p>
+        <p>
+          Device verification unlocks your vault. Keep your recovery key separate from your backup.
+        </p>
         <span class="tag">PASSKEY · PRF</span>
       </section>
       <section class="setting">
@@ -340,14 +378,14 @@ export function SecurityTools({ vault }) {
           {vault.data.cloud
             ? vault.data.cloud.dirty
               ? 'Sync changes before linking a device.'
-              : 'Send a local copy. You can also choose to link your cloud account during transfer.'
+              : 'Send a local copy. Protected accounts can also link the new device using the original recovery key.'
             : 'Approve an independent encrypted copy with your passkey.'}
         </p>
         <button class="secondary" disabled={!!vault.data.cloud?.dirty} onClick={() => show(true)}>
           Transfer to device
         </button>
       </section>
-      {send && <Send vault={vault} close={() => show(false)} />}
+      {send && <Send sync={sync} vault={vault} close={() => show(false)} />}
     </>
   )
 }

@@ -3,14 +3,14 @@ export const limit = 700000
 const context = (...args) => bytes(JSON.stringify(['QAUTH/cloud/1', ...args]))
 const hash = async (b) => encode(new Uint8Array(await crypto.subtle.digest('SHA-384', b)))
 export const identifier = (pub) => hash(decode(pub, dsa.lengths.publicKey))
-async function derive(raw, origin, usage) {
+export async function derive(raw, origin, usage, bits = 256) {
   const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveBits'])
   return new Uint8Array(
     await crypto.subtle.deriveBits(
       { name: 'HKDF', hash: 'SHA-384', salt: context(origin), info: context(usage) },
       base,
-      256
-    )
+      bits,
+    ),
   )
 }
 // The recovery secret itself is never retained by the account or sent to the service.
@@ -21,7 +21,7 @@ export async function accountSecret(raw, origin) {
     raw.fill(0)
   }
 }
-async function credentials(secret, origin) {
+export async function credentials(secret, origin) {
   const seed = await derive(decode(secret, 32), origin, 'ML-DSA-65')
   try {
     return dsa.keygen(seed)
@@ -54,7 +54,7 @@ export async function sealEntries(origin, link, data) {
       additionalData: context('snapshot', origin, link.id, link.generation, link.rev + 1),
     },
     await vaultKey(link.secret, origin),
-    bytes(JSON.stringify({ codes: data.codes, passwords: data.passwords, commit: link.dirty }))
+    bytes(JSON.stringify({ codes: data.codes, passwords: data.passwords, commit: link.dirty })),
   )
   if (body.byteLength > limit * 0.75) throw Error('SIZE')
   return { iv: encode(iv), body: encode(new Uint8Array(body)) }
@@ -66,7 +66,7 @@ export async function openEntries(origin, link, row) {
       (!link.rev || link.generation === row.generation) &&
       Number.isSafeInteger(row.rev) &&
       row.rev >= link.rev &&
-      row.packet.body.length <= limit
+      row.packet.body.length <= limit,
   )
   const plain = await crypto.subtle.decrypt(
     {
@@ -75,7 +75,7 @@ export async function openEntries(origin, link, row) {
       additionalData: context('snapshot', origin, link.id, row.generation, row.rev),
     },
     await vaultKey(link.secret, origin),
-    decode(row.packet.body)
+    decode(row.packet.body),
   )
   const data = JSON.parse(new TextDecoder().decode(plain))
   check(typeof data.commit === 'string' && data.commit.length === 32)
@@ -92,7 +92,7 @@ export async function proof(origin, p) {
     p.rev,
     p.generation,
     p.packet?.iv ?? null,
-    p.packet ? await hash(bytes(p.packet.body)) : null
+    p.packet ? await hash(bytes(p.packet.body)) : null,
   )
 }
 export async function signRequest(origin, link, challenge, op, packet) {

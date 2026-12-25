@@ -1,11 +1,11 @@
 {
   "name": "qauth",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "",
   "scripts": {
     "build": "node build.js && node build-worker.js",
     "start": "node server.js",
-    "test": "node --test test/crypto.test.js test/pwa.test.js test/security.test.js test/cloud.test.js test/cloudflare.test.js",
+    "test": "node --test test/crypto.test.js test/pwa.test.js test/security.test.js test/cloud.test.js test/cloudflare.test.js test/release.test.js",
     "test:ui": "node test/browser.js",
     "sync": "npm run build && cap sync",
     "assets": "node native-assets.js",
