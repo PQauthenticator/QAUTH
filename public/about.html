@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090e12" />
+    <meta
+      name="description"
+      content="How QAUTH stores your codes, where it uses post-quantum cryptography and how it compares with Google Authenticator."
+    />
+    <title>About QAUTH · Security and comparison</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="about.css" />
+  </head>
+  <body class="guide">
+    <header>
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="32" />QAUTH</a>
+      <a class="return" href="./">Back to QAUTH</a>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <div>
+          <div class="eyebrow">Local-first authenticator</div>
+          <h1 id="title">About <span>QAUTH</span></h1>
+          <p>
+            QAUTH generates one-time sign-in codes and stores passwords in an encrypted vault on your
+            device. You can start without an account and use your codes offline.
+          </p>
+          <p>
+            Unlock with a passkey. Keep your vault local or turn on encrypted cloud sync in Settings.
+          </p>
+          <div class="jumps">
+            <a href="#security">Post-quantum security</a><a href="#compare">Compare apps</a>
+          </div>
+        </div>
+        <img src="chip.svg" alt="" width="440" height="264" />
+      </section>
+      <section id="security" aria-labelledby="scope">
+        <div class="eyebrow">Security</div>
+        <h2 id="scope">Where does post-quantum protection apply?</h2>
+        <p class="lead">
+          QAUTH uses two standards from the U.S. National Institute of Standards and Technology (NIST).
+          They are designed to keep digital signatures and key exchange secure even against a future
+          attacker with a powerful quantum computer.
+        </p>
+        <div class="methods">
+          <article>
+            <div class="algorithm">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10Z" />
+                <path d="m8.5 12 2.5 2.5 5-5" /></svg
+              >ML-DSA-65
+            </div>
+            <h3>Verifying your approval</h3>
+            <p>
+              When you approve or deny a sign-in in the QAUTH demo, your device signs that decision for
+              one specific request. The service checks the signature and rejects altered decisions.
+              QAUTH also signs requests to read, update or delete your cloud backup.
+            </p>
+            <a
+              href="https://csrc.nist.gov/pubs/fips/204/final"
+              target="_blank"
+              rel="noopener noreferrer"
+              >NIST FIPS 204</a
+            >
+          </article>
+          <article>
+            <div class="algorithm">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 11a6.5 6.5 0 1 1 4 4L10 18H7v3H3v-4z" />
+                <circle cx="16.5" cy="6.5" r="1" /></svg
+              >ML-KEM-768
+            </div>
+            <h3>Sharing an encryption key</h3>
+            <p>
+              When you transfer a vault, the two devices use ML-KEM to establish a shared secret. QAUTH
+              uses that secret to encrypt the copy with AES-256-GCM before sending it. The demo also
+              uses ML-KEM to protect sign-in requests.
+            </p>
+            <a
+              href="https://csrc.nist.gov/pubs/fips/203/final"
+              target="_blank"
+              rel="noopener noreferrer"
+              >NIST FIPS 203</a
+            >
+          </article>
+        </div>
+        <aside class="scope-note">
+          <h3>Does this change my six-digit code?</h3>
+          <p>
+            No. If a website asks you to type a time-based code (TOTP), it still checks an ordinary
+            code. A signed approval requires the service to integrate QAUTH. You can try that flow in
+            <strong>Approvals</strong>.
+          </p>
+          <p>
+            Passkeys, browser security and third-party services have their own protections. QAUTH is a
+            test release and has not undergone an independent security audit. Use test accounts only.
+          </p>
+        </aside>
+      </section>
+      <section id="compare" aria-labelledby="comparison">
+        <div class="eyebrow">App comparison</div>
+        <h2 id="comparison">QAUTH and Google Authenticator</h2>
+        <p class="lead">
+          Both apps can generate codes offline without an account. How you unlock the app and recover
+          your data depends on which one you use.
+        </p>
+        <table aria-labelledby="comparison">
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col">QAUTH</th>
+              <th scope="col">Google Authenticator</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Offline codes</th>
+              <td>Time-based codes after setup</td>
+              <td>Time-based codes after setup</td>
+            </tr>
+            <tr>
+              <th scope="row">App access</th>
+              <td>Passkey with PRF support for vault setup and everyday unlocking</td>
+              <td>Optional Privacy Screen with device verification</td>
+            </tr>
+            <tr>
+              <th scope="row">Cloud sync</th>
+              <td>Off by default. Enable encrypted sync with your recovery key and passkey.</td>
+              <td>Sign in with a Google Account to sync codes, or use the app without an account.</td>
+            </tr>
+            <tr>
+              <th scope="row">New phone</th>
+              <td>
+                Transfer from your old device, restore a file with its key, or use your cloud recovery
+                key if sync was on.
+              </td>
+              <td>
+                Transfer by QR code from the old device or sign in to the same Google Account to restore
+                synced codes.
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Passwords</th>
+              <td>Built-in password vault with KeePass file import</td>
+              <td>Google offers password storage separately through Google Password Manager.</td>
+            </tr>
+            <tr>
+              <th scope="row">Sign-in approval</th>
+              <td>ML-DSA-65 signatures in the QAUTH demo and developer SDK</td>
+              <td>
+                Enter the code shown in the app. Google’s Authenticator guide does not describe an
+                equivalent signed approval flow.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="sources">Further reading</p>
+        <div class="references">
+          <a
+            href="https://support.google.com/accounts/answer/1066447?hl=en"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Google Authenticator Help</a
+          >
+          <a
+            href="https://support.google.com/accounts/answer/6208650?hl=en"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Google Password Manager</a
+          >
+          <a href="https://www.rfc-editor.org/rfc/rfc6238" target="_blank" rel="noopener noreferrer"
+            >TOTP standard</a
+          >
+        </div>
+      </section>
+      <footer>
+        <div>
+          <h3>Keeping your vault local?</h3>
+          <p>
+            Save a fresh encrypted backup after each change. Keep it off your device, separate from its
+            recovery key. You’ll need both if you lose your phone.
+          </p>
+        </div>
+        <a class="return" href="./">Back to QAUTH</a>
+      </footer>
+    </main>
+  </body>
+</html>

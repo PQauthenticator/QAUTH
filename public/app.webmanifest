@@ -1,0 +1,26 @@
+{
+  "name": "QAUTH",
+  "id": "/",
+  "description": "Keep codes and passwords encrypted on your device. Enable cloud sync only if you choose.",
+  "categories": ["security","utilities"],
+  "shortcuts": [{"name":"Approvals","url":"/#approvals"},{"name":"Passwords","url":"/#passwords"}],
+  "short_name": "QAUTH",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#090e12",
+  "background_color": "#090e12",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "lang": "en"
+}

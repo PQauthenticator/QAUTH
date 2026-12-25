@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 264" fill="none">
+<defs>
+<radialGradient id="glow"><stop stop-color="#13ffcf" stop-opacity=".38"/><stop offset="1" stop-color="#12d4be" stop-opacity="0"/></radialGradient>
+<linearGradient id="face" x2=".88" y2="1"><stop stop-color="#296360"/><stop offset=".46" stop-color="#123532"/><stop offset="1" stop-color="#08191a"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#428a7a"/><stop offset=".07" stop-color="#103535"/><stop offset=".45" stop-color="#1b5b53"/><stop offset=".5" stop-color="#5ed2af"/><stop offset=".55" stop-color="#155748"/><stop offset=".9" stop-color="#0a272b"/><stop offset="1" stop-color="#58ceb5"/></linearGradient>
+<linearGradient id="wire"><stop stop-color="#46f4c7" stop-opacity="0"/><stop offset=".67" stop-color="#55efcf" stop-opacity=".48"/><stop offset="1" stop-color="#7cffe1"/></linearGradient>
+<path id="tile" d="M207 44Q220 37 233 44L311 88Q324 96 311 104L233 148Q220 155 207 148L129 104Q116 96 129 88Z"/>
+<g id="w" stroke="url(#wire)" stroke-width="1.1">
+<path d="M0 48H41L133 101M27 89H78L122 114M0 118H63L113 147H152M4 175H47L113 137H151M32 209H72L160 158M91 238L174 188V164M16 18H73L166 72M122 5L176 36V66"/>
+<g fill="#67fcd4" stroke="none"><circle cx="78" cy="89" r="2"/><circle cx="113" cy="147" r="2.4"/><circle cx="97" cy="194" r="2"/><circle cx="114" cy="42" r="2.4"/></g></g>
+<pattern id="dots" width="22" height="16" patternUnits="userSpaceOnUse"><circle r="1" cx="2" cy="2" fill="#71f2c4" opacity=".2"/></pattern>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<path fill="url(#dots)" d="M0 0h440v264H0z"/>
+<ellipse cx="220" cy="140" rx="211" ry="130" fill="url(#glow)"/>
+<use href="#w"/><use href="#w" transform="translate(440 0) scale(-1 1)"/>
+<g stroke="#3deaba" stroke-opacity=".37"><use href="#tile" transform="translate(-55 26) scale(1.25)"/><use href="#tile" transform="translate(-29 28) scale(1.13)"/></g>
+<use href="#tile" y="42" fill="url(#edge)" stroke="#61f9d4"/>
+<use href="#tile" y="34" fill="#102e30"/>
+<use href="#tile" y="27" fill="#54fbd1" filter="url(#blur)"/>
+<use href="#tile" y="25" fill="#84ffe4" stroke="#a1ffdf"/>
+<path d="M122.5 96v16q0 5 6.5 9l78 44q13 7 26 0l78-44q6.5-4 6.5-9V96Z" fill="url(#edge)"/>
+<use href="#tile" fill="url(#face)" stroke="#7afcdd" stroke-width="1.5"/>
+<use href="#tile" transform="translate(22 9.6) scale(.9)" stroke="#82f5cd" stroke-opacity=".34"/>
+<g transform="translate(219 94) scale(1 .68)" stroke="#87ffda" stroke-width="10"><circle r="32"/><path d="M4 3l38 38"/></g>
+</svg>
