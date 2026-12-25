@@ -106,6 +106,9 @@ export function createAccountService({ origin, db, authorize }) {
     )
   }
   return {
+    purgeExpired() {
+      return sql('DELETE FROM qa_pending WHERE origin=? AND expires<=?').run(origin, Date.now()).changes
+    },
     beginEnrollment: (ctx, keys) => begin(ctx, 'enroll', keys),
     async confirmEnrollment(ctx, { id, signature }) {
       const s = await session(ctx, 'enroll')

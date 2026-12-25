@@ -1,3 +1,4 @@
+import { scheduled, hsts } from './retention.js'
 import { backend } from './backend.js'
 import assets from './site-assets.js'
 const mime = {
@@ -10,9 +11,11 @@ const mime = {
   svg: 'image/svg+xml',
 }
 export default {
+  scheduled,
   async fetch(req, env) {
     const url = new URL(req.url)
     const headers = {
+      'Strict-Transport-Security': hsts,
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',

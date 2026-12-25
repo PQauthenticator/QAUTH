@@ -1,4 +1,4 @@
-# QAUTH 0.6.0 · PWA test release
+# QAUTH 0.6.1 · PWA test release
 
 Use synthetic accounts only. This build has no independent security audit. It demonstrates a local encrypted authenticator, a password manager, and a sample sign-in approval service. The sample service allows public device registration for a demo account. Production integrations must separately authenticate enrollment, bind account and session state, and revoke lost devices.
 
@@ -62,6 +62,8 @@ Post-quantum algorithms apply to QAUTH account request signatures, approvals and
 Use Node.js 24.7 or later and a local Chrome installation. Run `npm ci`, `npm run build`, `npm test` and `npm run test:ui`. With LIVE unset, set ALIAS_ONLY=1 for the isolated www migration test. Set CLOUD_ONLY=1 for the cloud enrollment, recovery, sync, conflict and deletion suite. The UI tests use isolated browser contexts with virtual CTAP2 credentials. The standalone HTML supports demo mode only. Use HTTPS or localhost for real passkeys. The hosted worker uses the DB binding and the migrations in drizzle. Never supply production credentials to browser tests.
 
 ## Cloudflare deployment
+
+See [release checks and retention](OPERATIONS.md) for the five-minute Cron Trigger, HTTPS policy, data handling, mobile verification and rollback.
 
 Run `npm run build:cloudflare` after installing dependencies in a clean checkout. This builds the standard app and creates a separate deployment in `.wrangler/qauth/`. Run `npm test` before publishing.
 
