@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -30,6 +31,10 @@ jobs:
       - run: npm audit --package-lock-only --ignore-scripts --audit-level=high
       - run: npm run build:cloudflare
       - run: npm test
+      - name: Exercise two HTTPS application processes and rehearse Worker rollback
+        run: |
+          node --test test/host.test.js
+          node tools/rollback-drill.mjs
       - name: Exercise synthetic accounts with isolated Chrome profiles
         env:
           BUNDLED: '1'
@@ -43,7 +48,9 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: qauth-release-${{ github.sha }}
-          path: .wrangler/release.json
+          path: |
+            .wrangler/release.json
+            .wrangler/rollback.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
