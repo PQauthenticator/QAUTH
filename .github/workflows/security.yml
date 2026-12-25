@@ -1,0 +1,49 @@
+name: QAUTH security
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: qauth-security-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Verify QAUTH release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check tracked files, logs and dependency pins
+        run: npm run guard
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm audit --package-lock-only --ignore-scripts --audit-level=high
+      - run: npm run build:cloudflare
+      - run: npm test
+      - name: Exercise synthetic accounts with isolated Chrome profiles
+        env:
+          BUNDLED: '1'
+        run: |
+          unset LIVE SHOTS QAUTH_DB
+          node test/browser.js
+          CLOUD_ONLY=1 node test/browser.js
+          ALIAS_ONLY=1 node test/browser.js
+          ABOUT_ONLY=1 node test/browser.js
+      - run: npm run verify:release
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: qauth-release-${{ github.sha }}
+          path: .wrangler/release.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

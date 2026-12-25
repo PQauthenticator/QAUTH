@@ -1,13 +1,15 @@
+import { scheduled, hsts } from './retention.js'
 import { backend } from './backend.js'
 export default {
+  scheduled,
   async fetch(req, env) {
     const url = new URL(req.url)
     if (url.protocol === 'http:') {
       url.protocol = 'https:'
       return Response.redirect(url.toString(), 308)
     }
-    if (!['qauth.tech','www.qauth.tech'].includes(url.hostname) && url.pathname.startsWith('/api/') && url.pathname !== '/api/push-key') return new Response(null,{status:403})
     const headers = {
+      'Strict-Transport-Security': hsts,
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
@@ -16,6 +18,11 @@ export default {
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     }
     const fail = (status) => new Response(null, { status, headers })
+    if (
+      !['qauth.tech', 'www.qauth.tech'].includes(url.hostname) &&
+      url.pathname.startsWith('/api/') &&
+      url.pathname !== '/api/push-key'
+    ) return fail(403)
     try {
       if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
         if (

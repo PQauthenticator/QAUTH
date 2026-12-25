@@ -1,3 +1,4 @@
+import { cleanExpired } from './retention.js'
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -54,6 +55,11 @@ export async function handle(req, res) {
   } catch {
     res.writeHead(400).end()
   }
+}
+if (process.env.NODE_ENV !== 'test') {
+  const cleanup = () => cleanExpired(env.DB).catch(() => console.error('QAUTH scheduled cleanup failed'))
+  cleanup()
+  setInterval(cleanup, 300000).unref()
 }
 if (process.env.NODE_ENV !== 'test')
   http
