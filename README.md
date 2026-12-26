@@ -2,6 +2,12 @@
 
 Use synthetic accounts only. This build has no independent security audit. It demonstrates a local encrypted authenticator, a password manager, and a sample sign-in approval service. The sample service allows public device registration for a demo account. Production integrations must separately authenticate enrollment, bind account and session state, and revoke lost devices.
 
+## Security Assessment
+
+[QAUTH Security Assessment Report v0.6.1 (PDF)](docs/security/QAUTH-Security-Assessment-Report-v0.6.1.pdf) | SAR-04 | 26 December 2026
+
+This internal engineering review covers vault protection, sign-in approvals, recovery drills and hybrid TLS tests. It documents the remaining release conditions. QAUTH has not undergone an independent security audit. Use test accounts only.
+
 ## Quick start
 
 Use Node.js 24.7 or later. Run the following commands from the root of this repository.
