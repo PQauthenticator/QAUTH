@@ -259,12 +259,17 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.project-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+}
 .desktop-about {
   position: absolute;
   top: 6px;
   right: 30px;
 }
-.home-actions .about-link {
+.home-actions .project-links {
   display: none;
 }
 .shell header .lock {
@@ -282,7 +287,7 @@
   .desktop-about {
     display: none;
   }
-  .home-actions .about-link {
+  .home-actions .project-links {
     display: inline-flex;
   }
   .home-actions {
@@ -298,9 +303,22 @@
     white-space: nowrap;
   }
 }
-@media (max-width: 450px) {
-  .lock .about-name,
+@media (max-width: 520px) {
+  .home-actions .project-links {
+    gap: 12px;
+  }
+  .home-actions .project-links svg,
   .home-actions .about-name {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .home-actions .install > span {
+    display: none;
+  }
+}
+@media (max-width: 450px) {
+  .lock .about-name {
     display: none;
   }
   .home-actions {
@@ -312,7 +330,6 @@
   }
 }
 @media (max-width: 360px) {
-  .home-actions .install svg,
   .lock .about-link svg {
     display: none;
   }
