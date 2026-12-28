@@ -49,6 +49,14 @@ Existing 0.5 accounts keep shared access until the user selects **Upgrade device
 
 For integrating applications, use the authenticated account service in sdk/README.md. The public demo does not authenticate real accounts.
 
+## Import from Google Authenticator
+
+In Codes → Add account, choose **Import from Google Authenticator**. On the source device select Transfer accounts → Export accounts, choose test accounts and scan each QR in QAUTH. The regular QR scanner also recognizes these transfers. A local image can be selected instead. QR images contain account secrets. Never share them or save them to a synced photo library.
+
+QAUTH reads offline v1 transfer QR codes locally, in any order within one export. Check the preview before confirming. Duplicate keys and unsupported entries are skipped. Only 30-second TOTP entries with supported keys, SHA-1/256/512 and 6 or 8 digits are supported. HOTP is excluded. Compare codes before removing originals. Save a fresh encrypted backup. If cloud sync is enabled, the imported accounts join the encrypted sync.
+
+This feature was added after the published v0.6.1 assessment. Test with synthetic accounts only.
+
 ## Recovery and migration
 
 - After any change, use Settings → Download backup. Store the encrypted .qauth file separately from the recovery key. Downloads are snapshots. Local-only vaults require manual backups.

@@ -353,3 +353,17 @@
 .member-row small{display:block;margin-top:5px}
 .member-row .link{color:#ffab9c}
 .member-row strong{font-family:monospace;overflow-wrap:anywhere}
+
+.transfer-list {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.transfer-list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.transfer-list li div {
+  font-size: 14px;
+  opacity: .8;
+}
