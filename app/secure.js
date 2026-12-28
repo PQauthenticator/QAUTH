@@ -1,3 +1,4 @@
+import { noteExport } from './health.js'
 import { encode, decode, random, check, bytes } from '../sdk/shared.js'
 import { createIdentity } from '../sdk/device.js'
 import { parseAccount, storageKey } from './vault.js'
@@ -140,6 +141,7 @@ export function downloadBackup(record) {
   document.body.appendChild(a)
   a.click()
   a.remove()
+  noteExport(record)
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 export function commitVault(original, vault) {
