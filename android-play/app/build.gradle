@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'app.qauth.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.qauth.mobile'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.7.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            debuggable false
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}
