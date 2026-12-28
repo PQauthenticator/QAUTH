@@ -579,8 +579,9 @@ async function aboutScenario() {
   })
   await p.goto(origin)
   const link = p.getByRole('link', { name: 'About QAUTH' })
+  const github = p.getByRole('link', { name: 'GitHub', exact: true })
   async function checkWidths() {
-    for (const width of [320, 360, 375, 390, 450, 500, 768, 801, 860, 1001, 1240]) {
+    for (const width of [320, 360, 375, 390, 391, 420, 450, 500, 521, 768, 801, 860, 1001, 1240]) {
       await p.setViewportSize({ width, height: 844 })
       assert(
         await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -589,6 +590,15 @@ async function aboutScenario() {
       if (!p.url().includes('about.html')) {
         assert.equal(await link.count(), 1)
         const rect = await link.boundingBox()
+        if (await p.locator('.welcome').count()) {
+          assert.equal(await github.count(), 1)
+          assert.equal(await github.getAttribute('href'), 'https://github.com/PQauthenticator/QAUTH')
+          assert.equal(await github.getAttribute('target'), '_blank')
+          assert.equal(await github.getAttribute('rel'), 'noopener noreferrer')
+          const repo = await github.boundingBox()
+          assert(repo.x > rect.x + rect.width && repo.x + repo.width <= width, 'GitHub ' + width)
+          assert(Math.abs(repo.y - rect.y) < 2, 'GitHub alignment ' + width)
+        }
         assert(rect && rect.y < 80 && rect.x + rect.width > width / 2, 'header ' + width)
       }
     }

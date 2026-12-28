@@ -243,13 +243,13 @@ export function Welcome({ enter, accounts }) {
   )
   return (
     <main class="welcome">
-      {stage === 'home' && <AboutLink desktop />}
+      {stage === 'home' && <AboutLink home desktop />}
       <section class="hero">
         <div class="row">
           <Brand />
           <div class="home-actions">
             {!alternate && <Install />}
-            {stage === 'home' && <AboutLink />}
+            {stage === 'home' && <AboutLink home />}
           </div>
         </div>
         <img class="chip" src="chip.svg" alt="" />

@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Eye, EyeOff, X, Copy, Check, Info } from 'lucide'
+import { Eye, EyeOff, X, Copy, Check, Info, ExternalLink } from 'lucide'
 export function Icon({ i, size = 21 }) {
   return (
     <svg
@@ -18,19 +18,34 @@ export function Icon({ i, size = 21 }) {
     </svg>
   )
 }
-export function AboutLink({ desktop = false }) {
+export function AboutLink({ desktop = false, home = false }) {
   if (location.protocol === 'file:') return null
-  return (
+  const about = (
     <a
       href="about.html"
       aria-label="About QAUTH"
-      class={'about-link' + (desktop ? ' desktop-about' : '')}
+      class="about-link"
     >
       <Icon i={Info} size={17} />
       <span>
         About<span class="about-name"> QAUTH</span>
       </span>
     </a>
+  )
+  if (!home) return about
+  return (
+    <div role="navigation" aria-label="Project" class={'project-links' + (desktop ? ' desktop-about' : '')}>
+      {about}
+      <a
+        href="https://github.com/PQauthenticator/QAUTH"
+        class="about-link"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        GitHub
+        <Icon i={ExternalLink} size={15} />
+      </a>
+    </div>
   )
 }
 export const Brand = () => (
