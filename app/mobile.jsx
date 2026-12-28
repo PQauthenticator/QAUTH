@@ -1,3 +1,4 @@
+import { SecurityCenter } from './center.jsx'
 import { CloudSettings } from './cloud.jsx'
 import { h, Fragment } from 'preact'
 import { useState, useEffect, useRef } from 'preact/hooks'
@@ -352,10 +353,11 @@ function ImportSheet({ vault, save, close }) {
     </Sheet>
   )
 }
-export function Settings({ vault, save, sync }) {
+export function Settings({ vault, save, sync, editPassword }) {
   const [modal, show] = useState('')
   return (
     <div class="settings">
+      <SecurityCenter vault={vault} sync={sync} editPassword={editPassword} />
       {location.hostname !== 'www.qauth.tech' && <Install />}
       {!vault.demo && <CloudSettings vault={vault} sync={sync} />}
       {!vault.demo && <SecurityTools sync={sync} vault={vault} />}

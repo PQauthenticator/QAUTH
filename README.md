@@ -49,6 +49,14 @@ Existing 0.5 accounts keep shared access until the user selects **Upgrade device
 
 For integrating applications, use the authenticated account service in sdk/README.md. The public demo does not authenticate real accounts.
 
+## Security Center
+
+Open Settings → Security Center to inspect the unlocked vault configuration, device approval key presence, backup status and password review. Key presence does not verify a remote integration. The local checks count exact password reuse, lengths under 15 Unicode code points and simple patterns. They do not query a breach service or certify password strength. Change passwords at the service before editing the saved copies.
+
+A local export request records only the existing vault ID and encrypted revision IV in browser storage. Earlier downloads are unknown. Saving the vault again, including a sync update, changes the revision. A requested download does not confirm file retention or successful recovery. Cloud sync remains optional.
+
+These checks were added after the v0.6.1 assessment.
+
 ## Import from Google Authenticator
 
 In Codes → Add account, choose **Import from Google Authenticator**. On the source device select Transfer accounts → Export accounts, choose test accounts and scan each QR in QAUTH. The regular QR scanner also recognizes these transfers. A local image can be selected instead. QR images contain account secrets. Never share them or save them to a synced photo library.

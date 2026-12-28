@@ -1,3 +1,4 @@
+import { passwordReview, protection } from '../app/health.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { random, encode } from '../sdk/shared.js'
@@ -84,4 +85,30 @@ test('relay rejects unauthorized sends, consumes only once, cleans up on cancel'
   await api('cancel', { id: another.offer.id, read: another.read })
   await assert.rejects(api('find', { id: another.offer.id }))
   env.DB.close()
+})
+
+test('local password review counts affected entries without disclosing the values', () => {
+  const values = ['sample', 'sample', 'password123456789', 'a'.repeat(22), '🦉1234567890abcd']
+  const result = passwordReview(values.map((password) => ({ password })))
+  assert.equal(result.reused, 2)
+  assert.equal(result.weak, 4)
+  assert.equal(result.issues.length, 4)
+  for (const value of values) assert(!JSON.stringify(result).includes(value))
+  assert.deepEqual(passwordReview([]), { reused: 0, weak: 0, issues: [] })
+})
+
+test('the center distinguishes optional sync from pending and failed backups', () => {
+  const vault = { data: {} }
+  const status = (cloud, state = {}, exported = 'unknown') =>
+    protection(vault, { cloud, state }, exported)
+  assert.equal(status(null).cloudIssue, false)
+  assert.equal(status(null).backupIssue, true)
+  assert.equal(status(null, {}, 'requested').backupIssue, false)
+  assert.equal(status({ dirty: 'pending' }).cloudIssue, true)
+  assert.equal(status({}, { error: true }).cloudIssue, true)
+  assert.equal(status({}, { conflict: {} }).cloudIssue, true)
+  assert.equal(status({}, { label: 'Synced' }).backupIssue, false)
+  assert.equal(status(null).encrypted, false)
+  assert.equal(status(null).passkey, false)
+  assert.equal(status(null).approvals, false)
 })

@@ -158,6 +158,27 @@ try {
     await shot(local, 'approval')
     await button(local, 'Approve')
     await see(local, 'Sign-in approved')
+    await button(local, 'Passwords')
+    for (const name of ['Example A', 'Example B']) {
+      await button(local, 'Add password')
+      await local.fill('input[placeholder="e.g. GitHub"]', name)
+      await local.fill('input[type=password]', 'short-fixture')
+      await button(local, 'Save')
+      await see(local, name)
+    }
+    await button(local, 'Settings')
+    await button(local, 'Security Center')
+    const demoCenter = local.locator('#health-details')
+    assert.equal(await demoCenter.locator('.health-edit').count(), 2)
+    assert(!(await demoCenter.innerHTML()).includes('short-fixture'))
+    assert.equal(await demoCenter.getByText('Vault encryption').count(), 0)
+    await demoCenter.locator('.health-edit').first().click()
+    await button(local, 'Generate strong password')
+    await button(local, 'Save')
+    await button(local, 'Settings')
+    await button(local, 'Security Center')
+    assert.equal(await demoCenter.locator('.health-edit').count(), 1)
+    assert(!(await demoCenter.innerText()).includes('Reused ·'))
     await button(local, 'Exit demo')
     assert.equal(await local.evaluate(() => localStorage.length), 0)
     console.log('PASS standalone demo / ML-DSA approval / no persisted demo')
@@ -253,6 +274,20 @@ try {
       await p.setViewportSize({ width, height: 844 })
       assert(await warning.evaluate((el) => el.scrollWidth <= el.clientWidth))
     }
+    await button(p, 'Security Center')
+    await see(p, 'AES-256-GCM')
+    await see(p, 'Configured · WebAuthn PRF')
+    await see(p, 'ML-DSA-65 and ML-KEM-768 keys present')
+    await see(p, 'Off · Local only')
+    await see(p, 'Download requested for this version')
+    for (const width of [320, 1240, 390]) {
+      await p.setViewportSize({ width, height: 844 })
+      const panel = p.locator('.security-center')
+      assert(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+      if (process.env.SHOTS)
+        await panel.screenshot({ path: process.env.SHOTS + '/center-' + width + '.png' })
+    }
+    await button(p, 'Security Center')
     await shot(p, 'settings')
     await button(p, 'Enable cloud sync')
     await button(p, 'Keep vault local')
@@ -293,6 +328,13 @@ try {
     }
     console.log('PASS client-side KDBX 3 + KDBX 4 Argon2id imports')
 
+    await button(p, 'Security Center')
+    await see(p, 'Vault changed since last export')
+    const exportEvent = p.waitForEvent('download')
+    await button(p, 'Export encrypted backup')
+    await exportEvent
+    await see(p, 'Download requested for this version')
+    await button(p, 'Security Center')
     const localCopy = p.waitForEvent('download')
     await button(p, 'Download backup')
     await localCopy

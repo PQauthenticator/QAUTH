@@ -327,7 +327,16 @@ function Dashboard({ vault, exit, notify }) {
           )}
         </div>
         {tab === 3 ? (
-          <Settings vault={vault} save={importItems} sync={sync} />
+          <Settings
+            vault={vault}
+            save={importItems}
+            sync={sync}
+            editPassword={(item) => {
+              select(2)
+              search('')
+              edit({ item })
+            }}
+          />
         ) : tab === 1 ? (
           <Approvals identity={data.identity} demo={!!vault.demo} />
         ) : (
