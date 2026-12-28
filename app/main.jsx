@@ -397,6 +397,9 @@ function Dashboard({ vault, exit, notify }) {
         <Editor
           password={password}
           item={editor.item}
+          codes={data.codes}
+          importItems={importItems}
+          cloud={!!data.cloud}
           initialScan={editor.scan}
           close={() => edit(null)}
           save={save}

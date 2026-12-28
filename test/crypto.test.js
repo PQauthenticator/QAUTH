@@ -1,3 +1,5 @@
+import { addTransfer, reviewTransfer } from '../app/migration.js'
+import { transferQR } from './transfer-fixture.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createVerifier } from '../sdk/index.js'
@@ -124,4 +126,32 @@ test('malformed and ambiguous OTP accounts are rejected', () => {
     'otpauth://totp/test?secret=JBSWY3DPEHPK3PXP&digits=9',
   ])
     assert.throws(() => parseAccount(bad, 'test'))
+})
+
+test('Google transfer handles out-of-order parts and excludes duplicate and unsupported entries', () => {
+  const first = addTransfer(null, transferQR(1, 3, 7, 2, 2, 2))
+  assert.throws(() => reviewTransfer(first, []))
+  assert.throws(() => addTransfer(first, transferQR(1, 3)))
+  assert.throws(() => addTransfer(first, transferQR(0, 3, 8)))
+  assert.throws(() => addTransfer(first, transferQR(0, 2)))
+  const batch = addTransfer(addTransfer(first, transferQR(2, 3, 7, 1)), transferQR(0, 3))
+  const { codes, unsupported } = reviewTransfer(batch, [])
+  assert.equal(unsupported, 1)
+  assert.equal(codes.length, 2)
+  assert.equal(codes[0].issuer, 'Example')
+  assert.equal(codes[0].label, 'sample-0')
+  assert.equal(codes[0].period, 30)
+  assert.equal(codes[0].secret, new Secret({buffer: new Uint8Array(20).fill(1).buffer}).base32)
+  assert.equal(codes[1].algorithm, 'SHA256')
+  assert.equal(codes[1].digits, 8)
+  assert.equal(reviewTransfer(batch, codes).duplicates, 2)
+  assert.equal(reviewTransfer(addTransfer(null, transferQR(0, 1, 7, 2, 4)), []).unsupported, 1)
+})
+
+test('Google transfer rejects malformed or incomplete QR input', () => {
+  for (const input of [transferQR(1, 1), transferQR(0, 0), transferQR() + '&data=bad',
+    'otpauth-migration://offline?data=Cv8=', transferQR().slice(0, -12),
+    'https://example.org/', 'otpauth-migration://offline?data=%']) {
+    assert.throws(() => addTransfer(null, input))
+  }
 })

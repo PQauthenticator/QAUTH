@@ -1,3 +1,4 @@
+import { transferQR, combinedQR } from './transfer-fixture.js'
 import { createVault, seal, parseAccount } from '../app/vault.js'
 import { chromium } from 'playwright-core'
 import { Readable } from 'node:stream'
@@ -128,6 +129,29 @@ try {
     await button(local, 'Try demo accounts')
     await see(local, 'GitHub')
     await shot(local, 'codes')
+    const uploadTransfer = async (i) => local.setInputFiles('input[type=file]', {
+      name: 'transfer.png', mimeType: 'image/png', buffer: await QR.toBuffer(transferQR(i, 2)),
+    })
+    const beforeImport = await local.locator('.digits').count()
+    await button(local, 'Add account')
+    await button(local, 'Import from Google Authenticator')
+    await uploadTransfer(1)
+    await see(local, '1 of 2 QR codes scanned')
+    await uploadTransfer(0)
+    await see(local, '2 ready to import')
+    await shot(local, 'transfer-review')
+    assert.equal(await local.locator('.digits').count(), beforeImport)
+    await button(local, 'Discard import')
+    await uploadTransfer(0)
+    await uploadTransfer(1)
+    await button(local, 'Import 2 accounts')
+    await see(local, 'sample-1')
+    assert.equal(await local.locator('.digits').count(), beforeImport + 2)
+    await button(local, 'Add account')
+    await uploadTransfer(0)
+    await uploadTransfer(1)
+    await see(local, 'Duplicate keys skipped: 2')
+    await button(local, 'Close')
     await button(local, 'Approvals')
     await button(local, 'Send test request')
     await see(local, 'Are you trying to sign in?')
@@ -176,6 +200,13 @@ try {
     await button(p, 'Save')
     await see(p, 'Manual')
     assert.equal(await p.locator('.digits').count(), 2)
+    await button(p, 'Add account')
+    await p.setInputFiles('input[type=file]', {
+      name: 'multi.png', mimeType: 'image/png', buffer: await QR.toBuffer(combinedQR()),
+    })
+    await see(p, 'Duplicate keys skipped: 1')
+    await button(p, 'Import 2 accounts')
+    await see(p, 'sample-0')
     await button(p, 'Passwords')
     await button(p, 'Add password')
     await p.fill('input[placeholder="e.g. GitHub"]', 'Sample')
@@ -188,7 +219,7 @@ try {
     await p.reload()
     const record = await p.evaluate(() => localStorage.getItem('qauth.v1'))
 
-    for (const secret of ['JBSWY3DPEHPK3PXP', 'Sample', password, recovery])
+    for (const secret of ['JBSWY3DPEHPK3PXP', 'sample-1', 'Sample', password, recovery])
       assert(!record.includes(secret))
     assert.equal(JSON.parse(record).v, 2)
     assert.equal(await p.locator('input[type=password]').count(), 0)
@@ -199,6 +230,7 @@ try {
     }
     await button(p, 'Unlock with passkey')
     await see(p, 'alice')
+    await see(p, 'sample-1')
     await p.context().setOffline(false)
     await button(p, 'Passwords')
     await button(p, 'Show password')
