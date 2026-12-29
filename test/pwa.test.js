@@ -50,7 +50,7 @@ test('one push per browser request, persistent challenge and one-time session',a
  await assert.rejects(api('status',browser))
 })
 test('Worker routes, manifest, API origin and no private VAPID material',async()=>{
- for(const url of ['/','/sw.js','/app.js','/app.webmanifest','/about.html','/about.css','/icon-192.png','/icon-512.png','/demo']){
+ for(const url of ['/','/sw.js','/app.js','/app.webmanifest','/about.html','/about.css','/beta.html','/privacy.html','/icon-192.png','/icon-512.png','/demo']){
  const res=await worker.fetch(new Request(origin+url),env)
  assert.equal(res.status,200)
  if(url==='/app.webmanifest')assert.equal((await res.json()).display,'standalone')
