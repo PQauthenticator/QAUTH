@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090e12" />
+    <meta
+      name="description"
+      content="QAUTH privacy policy, optional cloud sync, data retention and account deletion."
+    />
+    <title>QAUTH Privacy Policy and Account Deletion</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="about.css" />
+  </head>
+  <body class="guide">
+    <header>
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="32" />QAUTH</a>
+      <a class="return" href="./">Back to QAUTH</a>
+    </header>
+    <main>
+      <section>
+        <div class="eyebrow">Aped100x · 29 December 2026</div>
+        <h1>QAUTH <span>Privacy Policy</span></h1>
+        <p class="lead">QAUTH Authenticator stores your vault in your browser profile. You can use a local vault without a cloud account. Cloud sync is off by default.</p>
+        <div class="jumps"><a href="#delete">Delete account and data</a><a href="mailto:qauthsol@gmail.com">qauthsol@gmail.com</a></div>
+      </section>
+      <section>
+        <h2>On your device</h2>
+        <p class="lead">The Android app opens qauth.tech in a compatible browser. Your encrypted vault contains account labels, verification keys and passwords. Different browser profiles may have separate vaults. Your passkey provider may sync passkeys under its own settings. Security Center checks password length, patterns and reuse locally. A local marker records the vault ID and revision when you request a backup download.</p>
+        <p class="lead">With permission, QAUTH uses the camera to read QR codes. Selected images and KeePass files are processed locally. Imported entries are included in encrypted sync if you turn it on. Files you save and values you copy may remain in downloads or on the clipboard.</p>
+      </section>
+      <section>
+        <h2>Online features and retention</h2>
+        <p class="lead">Cloudflare hosts the site, API and database. Connecting exposes network information such as your IP address and browser request headers to the hosting provider. We use HTTPS for network requests and short-lived counters to limit abuse.</p>
+        <p class="lead">Optional sync sends encrypted vault contents, account and device identifiers, public keys and sync metadata to the server to keep devices up to date. The latest cloud record remains until it is replaced or deleted. Infrastructure recovery copies may remain for up to 30 days.</p>
+        <p class="lead">Device transfer relays encrypted data. Demo approvals use device registration information, public keys, requests and signed decisions. Optional alerts use a subscription endpoint and keys through your browser's push provider. You can revoke notification and camera permissions in site settings.</p>
+        <p class="lead">Demo pairing lasts up to two minutes, approval requests up to 90 seconds and transfer invitations about three minutes. Cloud challenges and rate counters last about one minute. Expired records are eligible for scheduled cleanup every five minutes.</p>
+      </section>
+      <section id="delete">
+        <div class="eyebrow">Account deletion</div>
+        <h2>Delete your QAUTH account and data</h2>
+        <p class="lead">Open QAUTH in the browser profile that holds your vault. Unlock it and choose <strong>Settings → Manage cloud account → Delete cloud backup</strong>. Confirm with your original cloud recovery key. If you still have that key but no linked device, select Restore cloud account on a fresh installation first.</p>
+        <p class="lead">Deletion removes the active cloud record, encrypted snapshot and linked device information. Disconnecting a device leaves the cloud record in place. If you cannot access the app, request deletion assistance by email. We may need to verify ownership. Never send passwords, QR codes, verification codes, vault files or recovery keys.</p>
+        <div class="jumps"><a href="./">Open QAUTH</a><a href="mailto:qauthsol@gmail.com?subject=QAUTH%20account%20deletion">Request deletion help</a></div>
+        <h3>Delete local data separately</h3>
+        <p class="lead">Check you can still access your services before clearing site data for qauth.tech in each browser profile. Remove your downloaded copies and passkeys separately. Cloud deletion and Android app removal can leave local browser data behind.</p>
+      </section>
+      <footer>
+        <p>QAUTH Authenticator is provided by Aped100x. For privacy requests, email qauthsol@gmail.com. Your email address and message are used to handle your request. Keep secrets out of support messages.</p>
+      </footer>
+    </main>
+  </body>
+</html>

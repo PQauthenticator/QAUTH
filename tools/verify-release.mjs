@@ -24,6 +24,7 @@ const files = [
   'mark.svg',
   'mobile.css',
   'mono.woff2',
+  'privacy.html',
   'secure.css',
   'style.css',
   'sw.js',

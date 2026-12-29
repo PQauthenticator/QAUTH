@@ -381,7 +381,12 @@ export function Settings({ vault, save, sync, editPassword }) {
           QAUTH locks after 2 minutes of inactivity or 30 seconds in the background. Clearing site
           data deletes the vault. Keep a separate backup.
         </p>
-        <small>QAUTH 0.5 · Test accounts only</small>
+        <small>QAUTH · Test accounts only</small>
+        {location.protocol === 'https:' && (
+          <a class="link" href="/privacy.html" target="_blank" rel="noopener noreferrer">
+            Privacy policy &amp; account deletion
+          </a>
+        )}
       </section>
       {modal === 'import' && <ImportSheet vault={vault} save={save} close={() => show('')} />}
     </div>
