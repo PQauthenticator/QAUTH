@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.qauth.mobile",
+      "sha256_cert_fingerprints": [
+        "8E:11:A6:8C:5E:C0:EB:5B:F0:BC:30:B2:52:D8:A0:42:7F:24:6A:00:66:1A:A4:7C:47:90:EF:C8:01:9F:E5:25",
+        "8D:DF:73:13:1C:09:E6:C9:D2:85:67:98:FC:7A:87:CF:9E:4B:12:61:01:37:61:3F:74:5C:21:8E:52:58:02:8C",
+        "82:9D:69:A6:8B:81:26:89:10:44:BC:8D:E4:4C:8C:44:50:4C:B1:D5:EB:74:2E:2D:75:7B:23:D1:EA:33:9B:CE"
+      ]
+    }
+  }
+]
