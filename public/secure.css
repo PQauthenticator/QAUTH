@@ -32,6 +32,27 @@
   white-space: nowrap;
   gap: 6px;
 }
+.beta-register {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid #385c53;
+  border-radius: 12px;
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+  text-align: center;
+  background: #112c27;
+}
+.beta-register:hover,
+.beta-register:focus-visible {
+  background: #1b3c35;
+  text-decoration: underline;
+}
 .beta {
   text-align: center;
   margin-top: 16px;

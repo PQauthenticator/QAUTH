@@ -23,6 +23,7 @@ const files = [
   'about.html',
   'app.js',
   'app.webmanifest',
+  'beta.html',
   'chip.svg',
   'ext.woff2',
   'icon-192.png',

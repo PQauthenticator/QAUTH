@@ -654,6 +654,13 @@ async function aboutScenario() {
     if (new URL(req.url()).pathname.startsWith('/api/')) traffic.push(req.method())
   })
   await p.goto(origin)
+  const beta = p.getByRole('link', { name: 'Register for closed Android Beta', exact: true })
+  await beta.click()
+  assert.equal(new URL(p.url()).pathname, '/beta.html')
+  const signup = p.getByRole('link', { name: 'Register for closed Android Beta', exact: true })
+  assert.equal(await signup.getAttribute('href'), 'https://docs.google.com/forms/d/e/1FAIpQLSdT8cAcs9VcgRPbANXKcI_NEkJrk4t29rEPsqV9jQQJqrAudg/viewform?usp=header')
+  await p.getByRole('link', { name: 'Back to QAUTH', exact: true }).click()
+  await see(p, 'Create your vault')
   const link = p.getByRole('link', { name: 'About QAUTH' })
   const github = p.getByRole('link', { name: 'GitHub', exact: true })
   async function checkWidths() {

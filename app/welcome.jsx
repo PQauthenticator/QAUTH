@@ -271,6 +271,9 @@ export function Welcome({ enter, accounts }) {
               <Icon i={locked ? LockKeyhole : ShieldCheck} size={16} />
               {locked ? 'VAULT LOCKED' : old ? 'VAULT UPGRADE' : 'LOCAL BY DEFAULT'}
             </div>
+            <a class="beta-register" href="/beta.html">
+              Register for closed Android Beta
+            </a>
             {alternate && v > 0 && (
               <aside class="local-warning" role="note">
                 <strong>This vault is on www.qauth.tech</strong>
