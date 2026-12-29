@@ -99,6 +99,7 @@ try {
     await virtual(p)
     await p.goto(origin)
     await see(p, 'Continue to qauth.tech')
+    assert.equal(await p.getByRole('button', { name: 'Recover previous www account' }).count(), 0)
     assert.equal(await p.locator('.origin-link').getAttribute('href'), 'https://qauth.tech/')
     assert.equal(await p.getByRole('button', { name: 'Create local vault' }).count(), 0)
     const legacy = await createVault('alias-synthetic-password')

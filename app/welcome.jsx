@@ -294,13 +294,6 @@ export function Welcome({ enter, accounts }) {
                 <a class="primary wide origin-link" href="https://qauth.tech/" rel="noreferrer">
                   Continue to qauth.tech
                 </a>
-                <p>
-                  Already used cloud sync on www.qauth.tech? Recover here first, then export an
-                  encrypted backup.
-                </p>
-                <button class="link wide" disabled={!supported} onClick={() => go('cloud')}>
-                  Recover previous www account
-                </button>
               </>
             ) : v === -1 ? (
               <>
@@ -397,19 +390,6 @@ export function Welcome({ enter, accounts }) {
                   <Icon i={CloudDownload} size={17} />
                   Restore cloud account
                 </button>
-                {location.hostname === 'qauth.tech' && (
-                  <details class="origin-help">
-                    <summary>Used QAUTH at another address?</summary>
-                    <p>
-                      Open the original installation, download a fresh backup in Settings, then
-                      restore it here. Keep your original vault until you have verified the copy.
-                      Cloud recovery depends on the address.
-                    </p>
-                    <a class="link" href="https://www.qauth.tech/" rel="noreferrer">
-                      Open previous www installation
-                    </a>
-                  </details>
-                )}
                 <button class="link wide try" onClick={demo}>
                   Try demo accounts
                 </button>
