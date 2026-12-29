@@ -10,7 +10,15 @@ const dir = '.wrangler/qauth/',
   assets = dir + 'assets/'
 const read = (name) => readFileSync(dir + name)
 const manifest = JSON.parse(read('assets/sw.js').toString().split('ASSETS=')[1].split(';')[0])
+const assetFiles = (dir) =>
+  readdirSync(dir).flatMap((name) =>
+    name === '.well-known'
+      ? readdirSync(dir + '/.well-known').map((file) => '.well-known/' + file)
+      : [name],
+  )
+const association = '.well-known/assetlinks.json'
 const files = [
+  association,
   'about.css',
   'about.html',
   'app.js',
@@ -29,11 +37,11 @@ const files = [
   'style.css',
   'sw.js',
 ]
-assert.deepEqual(readdirSync(assets).sort(), [...files, '_headers', '_redirects'].sort())
-assert.deepEqual(readdirSync('dist').sort(), files.slice().sort())
+assert.deepEqual(assetFiles(assets).sort(), [...files, '_headers', '_redirects'].sort())
+assert.deepEqual(assetFiles('dist').sort(), files.slice().sort())
 assert.deepEqual(
   [...manifest].sort(),
-  ['/', ...files.filter((f) => f !== 'sw.js').map((f) => '/' + f)].sort(),
+  ['/', ...files.filter((f) => f !== 'sw.js' && f !== association).map((f) => '/' + f)].sort(),
 )
 for (const f of files) assert(read('assets/' + f).equals(readFileSync('dist/' + f)))
 const headers = read('assets/_headers').toString()
@@ -70,7 +78,7 @@ const digest = (b) => createHash('sha256').update(b).digest('hex')
 const sha256 = Object.fromEntries(
   [
     'api.mjs',
-    ...readdirSync(assets)
+    ...assetFiles(assets)
       .sort()
       .map((f) => 'assets/' + f),
   ].map((name) => [name, digest(read(name))]),
