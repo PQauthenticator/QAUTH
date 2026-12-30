@@ -27,15 +27,17 @@ const binding = server.register('alex@example.com', device.publicKeys)
 const session = crypto.randomUUID()
 const request = await server.begin(binding.device, session)
 const challenge = await openRequest(request.envelope, device.privateKeys, binding)
-console.log('Browser', request.code)
-console.log('Device', challenge.origin, challenge.account, challenge.code)
 const prompt = createInterface({ input: process.stdin, output: process.stdout })
-const answer = await prompt.question('Numbers match? Type approve to allow: ')
+const answer = await prompt.question([
+  'Browser: ' + request.code,
+  'Device: ' + challenge.origin + ' ' + challenge.account + ' ' + challenge.code,
+  'Numbers match? Type approve to allow: '
+].join('\\n'))
 prompt.close()
 const decision = answer === 'approve' ? 'approve' : 'deny'
 const reply = signDecision(challenge, decision, device.privateKeys)
 server.finish(reply)
-console.log(server.consume(request.id, session).status)`,
+process.stdout.write('Result: ' + server.consume(request.id, session).status + '\\n')`,
   "Server integration": `// Separate handlers. Configure createAccountService first (see SDK guide).
 // The host authenticates the account, checks CSRF and authorizes the device.
 async function start(request, device) {
