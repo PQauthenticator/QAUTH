@@ -490,3 +490,36 @@
     padding: 16px;
   }
 }
+
+.dev-entry { margin:12px auto; font-size:14px; min-height:38px; }
+.dev { max-width:1050px; margin:auto; padding:24px clamp(16px,4vw,48px) 80px; }
+.dev-top,.dev-actions,.dev-label,.dev-tabs { display:flex; align-items:center; gap:12px }
+.dev-top { justify-content:space-between; margin-bottom:clamp(32px,6vw,68px); font-size:14px }
+.dev a { color:var(--mint); text-underline-offset:4px; font-weight:700 }
+.dev-top a { text-decoration:none }
+.dev-top .brand {color:var(--text)}
+.dev h1 {font-size:clamp(31px,5vw,54px);letter-spacing:-.05em;line-height:1.12;margin-bottom:14px}
+.dev h2 {font-size:clamp(21px,3vw,28px);letter-spacing:-.035em;margin:0 0 6px}
+.dev p {color:#b1c2cb;line-height:1.65;overflow-wrap:anywhere;margin:0}
+.dev>p {max-width:680px}
+.dev-split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:32px 0 16px}
+.dev-split section,.dev-trace,.dev-code {background:var(--card);border:1px solid var(--border);border-radius:20px;padding:clamp(18px,3vw,30px)}
+.dev-split section:last-child {background:linear-gradient(145deg,#102827,#10191d);border-color:#25514a}
+.dev-label {font:13px Plex,monospace;color:var(--mint);margin-bottom:24px}
+.dev-label span {margin-left:auto}
+.dev-number {display:block;font:clamp(32px,4vw,42px) Plex,monospace;letter-spacing:.11em;margin:18px 0}
+.dev-actions button {flex:1;padding:0 10px}
+.dev .wide {margin:26px 0 0;width:100%}
+.dev-trace {background:#080d10;margin-bottom:16px}
+.dev-trace .dev-label {margin-bottom:12px}
+.dev-trace p,.dev code {font:13px/1.8 Plex,monospace}
+.dev-guide {margin-top:48px;border-top:1px solid var(--border);padding-top:32px}
+.dev-guide p {margin:10px 0 16px}
+.dev-code {padding:0;overflow:hidden}
+.dev-code pre {margin:0;padding:20px;overflow:auto;background:#080d10}
+.dev-tabs {gap:5px;padding:10px;flex-wrap:wrap}
+.dev-tabs button {font-size:13px;color:var(--sub);min-height:38px;border-radius:9px;padding:0 10px}
+.dev-tabs button[aria-pressed=true] {background:#1a3835;color:var(--mint)}
+.dev-tabs button:last-child {margin-left:auto}
+.dev-code p {padding:0 18px}
+@media(max-width:700px){.dev-split{grid-template-columns:minmax(0,1fr);margin-top:22px}.dev-label{margin-bottom:14px}.dev-top{font-size:13px}.dev-top .brand{font-size:17px}.dev-number{margin:12px 0}.dev-tabs button{padding:0 6px}}

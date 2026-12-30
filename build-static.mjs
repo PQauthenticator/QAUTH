@@ -24,4 +24,4 @@ const rules = ['/*', ...Array.from(response.headers, ([k, v]) => '  ' + k + ': '
   '  X-Qauth-Delivery: static', '']
 cpSync('dist', '.wrangler/qauth/assets', { recursive: true })
 writeFileSync('.wrangler/qauth/assets/_headers', rules.join('\n'))
-writeFileSync('.wrangler/qauth/assets/_redirects', '/ /index.html 200\n/demo /index.html 200\n')
+writeFileSync('.wrangler/qauth/assets/_redirects', '/ /index.html 200\n/demo /index.html 200\n/developers /index.html 200\n')

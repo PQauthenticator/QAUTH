@@ -40,7 +40,7 @@ export default {
         const result = await backend(env, url.origin, url.pathname.slice(5), JSON.parse(data), client)
         return Response.json(result, { headers })
       }
-      const file = ['/', '/demo'].includes(url.pathname) ? 'index.html' : url.pathname.slice(1)
+      const file = ['/', '/demo', '/developers'].includes(url.pathname) ? 'index.html' : url.pathname.slice(1)
       if (!['HEAD', 'GET'].includes(req.method) || !Object.hasOwn(assets, file)) return fail(404)
       headers['Content-Type'] = mime[file.split('.').pop()]
       return new Response(

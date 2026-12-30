@@ -47,7 +47,7 @@ export async function handle(req, res) {
       const result = await backend(env, origin, req.url.slice(5), JSON.parse(raw), ip)
       return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result))
     }
-    const name = ['/', '/demo'].includes(req.url) ? 'index.html' : req.url.substring(1)
+    const name = ['/', '/demo', '/developers'].includes(req.url) ? 'index.html' : req.url.substring(1)
     if (req.method !== 'GET' || !/^[a-zA-Z0-9_-]+\.(html|js|css|png|webmanifest|woff2|svg)$/.test(name))
       return res.writeHead(404).end()
     const data = await readFile(join(import.meta.dirname, 'dist', name))
