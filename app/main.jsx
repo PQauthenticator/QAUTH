@@ -417,6 +417,7 @@ function Dashboard({ vault, exit, notify }) {
     </div>
   )
 }
+import { Playground } from './playground.jsx'
 function App() {
   const [vault, enter] = useState(null),
     [message, set] = useState('')
@@ -426,6 +427,7 @@ function App() {
     set(m)
     timeout.current = setTimeout(() => set(''), 1900)
   }
+  if (location.pathname === '/developers') return <Playground />
   if (location.pathname === '/demo') return <DesktopDemo />
   return (
     <>

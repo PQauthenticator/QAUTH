@@ -401,6 +401,9 @@ export function Welcome({ enter, accounts }) {
                 compatible device for passkey setup.
               </p>
             )}
+            {location.protocol !== 'file:' && (
+              <a class="link dev-entry" href="/developers">Developer Playground</a>
+            )}
             <small class="beta">
               Preview · Test accounts only{!v ? ' · Install before setup' : ''}
             </small>
