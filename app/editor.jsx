@@ -5,6 +5,7 @@ import { addTransfer, reviewTransfer } from './migration.js'
 import jsQR from 'jsqr'
 import { Sheet, SecretField, Icon } from './ui.jsx'
 import { parseAccount, generatePassword } from './vault.js'
+import { organization } from './organize.js'
 function readQR(source, w, h) {
   const scale = Math.min(1, 1400 / Math.max(w, h))
   const canvas = document.createElement('canvas')
@@ -57,7 +58,18 @@ export function CameraView({ onRead, error }) {
   }, [])
   return <video muted playsInline ref={ref} />
 }
-export function Editor({ password, item, save, close, initialScan, codes, importItems, cloud }) {
+export function Editor({
+  password,
+  item,
+  save,
+  close,
+  initialScan,
+  codes,
+  importItems,
+  cloud,
+  categories = [],
+  initialCategory = '',
+}) {
   const [scan, setScan] = useState(initialScan),
     [confirm, ask] = useState(false),
     [error, err] = useState(''),
@@ -66,11 +78,13 @@ export function Editor({ password, item, save, close, initialScan, codes, import
     [parsed, parsedSet] = useState(null)
   const [issuer, name] = useState(item?.issuer || ''),
     [label, user] = useState(item?.label || '')
+  const [category, setCategory] = useState(item?.category || initialCategory),
+    [favorite, setFavorite] = useState(item?.favorite === true)
   const [transfer, setTransfer] = useState(false)
   const [batch, setBatch] = useState(null)
   const review = useMemo(
     () => (batch && batch.parts.size === batch.size ? reviewTransfer(batch, codes) : null),
-    [batch, codes]
+    [batch, codes],
   )
 
   function receive(text) {
@@ -85,7 +99,7 @@ export function Editor({ password, item, save, close, initialScan, codes, import
           ? 'Already scanned. Choose another QR from this export.'
           : e.message === 'Different export'
             ? 'This QR belongs to another export. Continue with the original export or start over.'
-            : 'Could not read this export. Use a Google Authenticator transfer QR code.'
+            : 'Could not read this export. Use a Google Authenticator transfer QR code.',
       )
     }
   }
@@ -146,13 +160,18 @@ export function Editor({ password, item, save, close, initialScan, codes, import
           : item || parsed
             ? { ...(item || parsed), ...info }
             : parseAccount(secret, issuer, label)
+      if (entry) {
+        delete entry.favorite
+        delete entry.category
+        Object.assign(entry, organization({ category, favorite }, categories))
+      }
       await save(entry)
     } catch (e) {
       err(
         e.userMessage ||
           (password
             ? 'Enter a title.'
-            : 'Check the service name and Base32 key, or enter a valid otpauth link.')
+            : 'Check the service name and Base32 key, or enter a valid otpauth link.'),
       )
     } finally {
       wait(false)
@@ -306,7 +325,7 @@ export function Editor({ password, item, save, close, initialScan, codes, import
               ? 'Enter a title and password.'
               : item || parsed
                 ? 'Enter a service name.'
-                : 'Enter a setup key or otpauth link.'
+                : 'Enter a setup key or otpauth link.',
           )
         }}
       >
@@ -370,6 +389,29 @@ export function Editor({ password, item, save, close, initialScan, codes, import
                 onInput={(e) => user(e.target.value)}
                 placeholder="you@example.com"
               />
+            </label>
+            <label>
+              Category (optional)
+              <input
+                value={category}
+                maxLength={48}
+                onInput={(e) => setCategory(e.target.value)}
+                placeholder="e.g. Work, Personal, Crypto"
+                list="entry-categories"
+              />
+              <datalist id="entry-categories">
+                {categories.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
+            <label class="favorite-control">
+              <input
+                type="checkbox"
+                checked={favorite}
+                onChange={(e) => setFavorite(e.currentTarget.checked)}
+              />
+              Add to favorites
             </label>
             {(password || (!item && !parsed)) && (
               <SecretField

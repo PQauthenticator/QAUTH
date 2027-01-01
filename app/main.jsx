@@ -27,6 +27,7 @@ import {
   ChevronRight,
   X,
   FileKey2,
+  Star,
 } from 'lucide'
 import { AboutLink, Brand, Icon, Button, SecretField, CopyButton, useTime } from './ui.jsx'
 import { storageKey, codeAt, parseAccount } from './vault.js'
@@ -36,6 +37,7 @@ import { Editor } from './editor.jsx'
 import { Install, Settings } from './mobile.jsx'
 import { Welcome } from './welcome.jsx'
 import { saveSecure } from './secure.js'
+import { categoryList, categoryName, organizedEntries } from './organize.js'
 import { Settings2, Fingerprint } from 'lucide'
 const sections = [
   ['Codes', Timer],
@@ -49,7 +51,7 @@ const demoAccounts = [
   ['Cloudflare', Cloud],
   ['Phantom', Wallet],
 ]
-function Entry({ item, password, notify, edit }) {
+function Entry({ item, password, notify, edit, toggleFavorite, busy }) {
   const [reveal, set] = useState(false)
   const time = useTime(),
     period = item.period || 30
@@ -75,7 +77,20 @@ function Entry({ item, password, notify, edit }) {
         <div>
           <strong>{item.issuer}</strong>
           <small>{item.label || 'Personal'}</small>
+          {categoryName(item.category) && (
+            <small class="entry-category" dir="auto">
+              {categoryName(item.category)}
+            </small>
+          )}
         </div>
+        <Button
+          title={item.favorite === true ? 'Remove from favorites' : 'Add to favorites'}
+          i={Star}
+          cls={'favorite-star' + (item.favorite === true ? ' starred' : '')}
+          aria-pressed={item.favorite === true}
+          disabled={busy}
+          onClick={toggleFavorite}
+        />
         <Button title="Edit" i={Ellipsis} onClick={edit} />
       </div>
       <div class="row code">
@@ -124,16 +139,22 @@ function Dashboard({ vault, exit, notify }) {
       location.hash === '#approvals' ? 1 : location.hash === '#passwords' ? 2 : 0,
     ),
     [query, search] = useState(''),
-    [editor, edit] = useState(null)
+    [editor, edit] = useState(null),
+    [filter, setFilter] = useState('all'),
+    [category, setCategory] = useState(''),
+    [organizing, setOrganizing] = useState(false)
   const [data, set] = useState(vault.data)
   const active = useRef(true)
-  const sync = useCloud(vault, data, commit, !!editor)
+  const organizingRef = useRef(false)
+  const sync = useCloud(vault, data, commit, !!editor || organizing)
   useEffect(() => {
     const route = () => {
       if (location.hash === '#approvals') {
         select(1)
         edit(null)
         search('')
+        setFilter('all')
+        setCategory('')
       }
     }
     const message = (e) => {
@@ -152,11 +173,14 @@ function Dashboard({ vault, exit, notify }) {
   const password = tab === 2,
     key = password ? 'passwords' : 'codes',
     list = data[key]
-  const hits = list.filter((x) =>
-    (x.issuer + ' ' + x.label)
-      .toLocaleLowerCase('en')
-      .includes(query.trim().toLocaleLowerCase('en')),
-  )
+  const categories = categoryList(list)
+  const allCategories = categoryList([...data.codes, ...data.passwords])
+  const hits = organizedEntries(list, query, filter, category)
+  function clearFilters() {
+    search('')
+    setFilter('all')
+    setCategory('')
+  }
   useEffect(() => {
     let last = Date.now(),
       hidden = 0
@@ -227,7 +251,7 @@ function Dashboard({ vault, exit, notify }) {
           throw Error('STALE')
         if (localStorage.getItem(storageKey) !== vault.record) {
           exit()
-          return
+          throw Error('STALE')
         }
         localStorage.setItem(storageKey, record)
         vault.record = record
@@ -251,6 +275,34 @@ function Dashboard({ vault, exit, notify }) {
     edit(null)
     notify(success)
   }
+  async function toggleFavorite(item) {
+    if (organizingRef.current || editor) return
+    organizingRef.current = true
+    setOrganizing(true)
+    try {
+      const latest = vault.data
+      if (latest[key] !== list) throw Error('STALE')
+      const next = {
+        ...latest,
+        [key]: list.map((x) => {
+          if (x.id !== item.id) return x
+          const entry = { ...x }
+          if (entry.favorite === true) delete entry.favorite
+          else entry.favorite = true
+          return entry
+        }),
+      }
+      if (latest.cloud) next.cloud = { ...latest.cloud, dirty: token() }
+      await commit(next, latest)
+      if (active.current)
+        notify(item.favorite === true ? 'Removed from favorites' : 'Added to favorites')
+    } catch (e) {
+      if (active.current) notify(e.userMessage || 'Vault changed. Try again.')
+    } finally {
+      organizingRef.current = false
+      if (active.current) setOrganizing(false)
+    }
+  }
   const add = password ? 'Add password' : 'Add account'
   const nav = (
     <nav>
@@ -261,7 +313,7 @@ function Dashboard({ vault, exit, notify }) {
             select(n)
             if (location.hash && location.protocol !== 'file:')
               history.replaceState(null, '', location.pathname)
-            search('')
+            clearFilters()
           }}
         >
           <Icon i={i} />
@@ -333,7 +385,7 @@ function Dashboard({ vault, exit, notify }) {
             sync={sync}
             editPassword={(item) => {
               select(2)
-              search('')
+              clearFilters()
               edit({ item })
             }}
           />
@@ -353,6 +405,58 @@ function Dashboard({ vault, exit, notify }) {
                 />
               </div>
             )}
+            {list.length > 0 && (
+              <div class="organize-bar" role="group" aria-label="Filter entries">
+                <div class="organize-tabs">
+                  <button
+                    type="button"
+                    aria-pressed={filter === 'all'}
+                    onClick={() => setFilter('all')}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={filter === 'favorites'}
+                    onClick={() => setFilter('favorites')}
+                  >
+                    <Icon i={Star} size={16} /> Favorites
+                  </button>
+                </div>
+                <select
+                  aria-label="Filter by category"
+                  value={
+                    filter === 'category'
+                      ? 'c:' + category
+                      : filter === 'uncategorized'
+                        ? 'uncategorized'
+                        : ''
+                  }
+                  onChange={(e) => {
+                    const value = e.currentTarget.value
+                    setCategory(value.startsWith('c:') ? value.slice(2) : '')
+                    setFilter(
+                      value.startsWith('c:')
+                        ? 'category'
+                        : value === 'uncategorized'
+                          ? 'uncategorized'
+                          : 'all',
+                    )
+                  }}
+                >
+                  <option value="">All categories</option>
+                  <option value="uncategorized">Uncategorized</option>
+                  {category && !categories.includes(category) && filter === 'category' && (
+                    <option value={'c:' + category}>{category}</option>
+                  )}
+                  {categories.map((c) => (
+                    <option key={c} value={'c:' + c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {hits.length ? (
               <div class="grid">
                 {hits.map((item) => (
@@ -362,6 +466,8 @@ function Dashboard({ vault, exit, notify }) {
                     password={password}
                     notify={notify}
                     edit={() => edit({ item })}
+                    busy={organizing}
+                    toggleFavorite={() => toggleFavorite(item)}
                   />
                 ))}
               </div>
@@ -379,16 +485,16 @@ function Dashboard({ vault, exit, notify }) {
                 </h2>
                 <p>
                   {list.length
-                    ? 'Try another name or email address.'
+                    ? 'Try another search or change your filters.'
                     : password
                       ? 'Store your login details in the encrypted vault on this device.'
                       : 'Scan the QR code from your service or enter the setup key for two-step verification.'}
                 </p>
                 <button
                   class="secondary wide"
-                  onClick={() => (list.length ? search('') : edit({ scan: !password }))}
+                  onClick={() => (list.length ? clearFilters() : edit({ scan: !password }))}
                 >
-                  {list.length ? 'Clear search' : password ? 'New password' : 'Scan QR code'}
+                  {list.length ? 'Clear filters' : password ? 'New password' : 'Scan QR code'}
                 </button>
               </section>
             )}
@@ -407,6 +513,8 @@ function Dashboard({ vault, exit, notify }) {
           password={password}
           item={editor.item}
           codes={data.codes}
+          categories={allCategories}
+          initialCategory={filter === 'category' ? category : ''}
           importItems={importItems}
           cloud={!!data.cloud}
           initialScan={editor.scan}

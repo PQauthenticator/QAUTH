@@ -17,7 +17,15 @@ async function setup(t) {
   const call = (route, p) => backend(env, origin, 'cloud-' + route, p, 'test')
   const data = {
     codes: [],
-    passwords: [{ issuer: 'test', label: 'name', password: 'never send this' }],
+    passwords: [
+      {
+        issuer: 'test',
+        label: 'name',
+        password: 'never send this',
+        category: 'Private category',
+        favorite: true,
+      },
+    ],
     identity: createIdentity(),
     cloud,
   }
@@ -28,27 +36,38 @@ test('signed cloud enrollment, encrypted recovery, wrong key rejection and delet
   const state = await reconcile(data, origin, call)
   assert.equal(state.cloud.rev, 1)
   const row = await request(cloud, 'read', undefined, origin, call)
-  for (const secret of [code, cloud.secret, data.passwords[0].password, data.identity.privateKeys.dsa])
+  for (const secret of [
+    code,
+    cloud.secret,
+    data.passwords[0].password,
+    data.identity.privateKeys.dsa,
+  ])
     assert(!JSON.stringify(row).includes(secret))
   assert.equal((await openEntries(origin, cloud, row)).identity, undefined)
   await assert.rejects(openEntries(origin, cloud, { ...row, rev: 2 }))
   await assert.rejects(
-    openEntries(origin, cloud, { ...row, packet: { ...row.packet, iv: encode(random(12)) } })
+    openEntries(origin, cloud, {
+      ...row,
+      packet: { ...row.packet, iv: encode(random(12)) },
+    }),
   )
   const recovered = await restoreCloud(code, origin, call)
   assert.equal(recovered.passwords[0].password, 'never send this')
+  assert.equal(recovered.passwords[0].category, 'Private category')
+  assert.equal(recovered.passwords[0].favorite, true)
+  assert(!JSON.stringify(row).includes('Private category'))
   await assert.rejects(restoreCloud(recoveryCode(), origin, call))
   assert.equal((await request(state.cloud, 'remove', undefined, origin, call)).removed, true)
   await assert.rejects(restoreCloud(code, origin, call))
   await assert.rejects(
     reconcile({ ...data, cloud: { ...state.cloud, dirty: token() } }, origin, call),
-    /MISSING/
+    /MISSING/,
   )
   const next = await reconcile({ ...data, cloud: await linkFor(code, origin) }, origin, call)
   assert.notEqual(next.cloud.generation, state.cloud.generation)
   await assert.rejects(
     reconcile({ ...data, cloud: { ...state.cloud, dirty: token() } }, origin, call),
-    /MISSING/
+    /MISSING/,
   )
   assert.equal((await request(state.cloud, 'remove', undefined, origin, call)).removed, false)
 })
@@ -78,7 +97,11 @@ test('conflicting offline changes cannot overwrite a newer snapshot, lost acknow
   const first = await reconcile(data, origin, call)
   assert.equal((await reconcile(data, origin, call)).cloud.rev, 1)
   const b = await restoreCloud(code, origin, call)
-  const a = { ...data, cloud: { ...first.cloud, dirty: token() }, passwords: [] }
+  const a = {
+    ...data,
+    cloud: { ...first.cloud, dirty: token() },
+    passwords: [],
+  }
   const updated = await reconcile(a, origin, call)
   assert.equal(updated.cloud.rev, 2)
   const pulled = await reconcile(b, origin, call)
