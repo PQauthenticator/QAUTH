@@ -4,7 +4,17 @@ import assert from 'node:assert/strict'
 import { random, encode } from '../sdk/shared.js'
 import { createIdentity } from '../sdk/device.js'
 import { createInvite, parseLink, verifyOffer, sendCopy, receiveCopy } from '../sdk/transfer.js'
-import { protect, recover, recoveryCode, saveSecure, unlockSecure, backup } from '../app/secure.js'
+import {
+  protect,
+  recover,
+  recoveryCode,
+  saveSecure,
+  unlockSecure,
+  backup,
+  portable,
+} from '../app/secure.js'
+import { categoryList, organization, organizedEntries } from '../app/organize.js'
+import { parseAccount } from '../app/vault.js'
 import { unlock } from '../app/vault.js'
 import { backend } from '../backend.js'
 import { openDB } from '../local-db.js'
@@ -16,6 +26,65 @@ const fixture = {
   codes: [],
   passwords: [{ issuer: 'demo', label: 'user', password: 'not exposed', id: 'sample' }],
 }
+test('favorites and categories are backward compatible, searchable and stable', () => {
+  const entries = [
+    { issuer: 'Old', label: 'legacy' },
+    { issuer: 'GitHub', label: 'dev', category: 'Work' },
+    { issuer: 'Wallet', label: 'main', category: 'work', favorite: true },
+    { issuer: 'Mail', label: 'personal', category: 'Personal', favorite: true },
+  ]
+  assert.deepEqual(categoryList(entries), ['Personal', 'Work'])
+  assert.deepEqual(organization({ category: '  work  ', favorite: true }, ['Work']), {
+    category: 'Work',
+    favorite: true,
+  })
+  assert.deepEqual(organization({ category: {}, favorite: 'true' }), {})
+  assert.deepEqual(
+    organizedEntries(entries).map((x) => x.issuer),
+    ['Wallet', 'Mail', 'Old', 'GitHub'],
+  )
+  assert.deepEqual(
+    organizedEntries(entries, 'work', 'category', 'Work').map((x) => x.issuer),
+    ['Wallet', 'GitHub'],
+  )
+  assert.deepEqual(
+    organizedEntries(entries, '', 'favorites').map((x) => x.issuer),
+    ['Wallet', 'Mail'],
+  )
+  assert.deepEqual(
+    organizedEntries(entries, '', 'uncategorized').map((x) => x.issuer),
+    ['Old'],
+  )
+  assert.equal(entries[0].issuer, 'Old')
+})
+test('organization metadata survives encrypted backup, local unlock and device copy', async () => {
+  const code = recoveryCode(),
+    prf = await createKey()
+  const source = {
+    codes: [
+      {
+        ...parseAccount('JBSWY3DPEHPK3PXP', 'Test'),
+        category: 'Private category',
+        favorite: true,
+      },
+    ],
+    passwords: [{ ...fixture.passwords[0], category: 'Work' }],
+  }
+  const v = await protect(source, slot, prf, code)
+  assert(!v.record.includes('Private category') && !v.record.includes('favorite'))
+  const check = (data) => {
+    assert.equal(data.codes[0].category, 'Private category')
+    assert.equal(data.codes[0].favorite, true)
+    assert.equal(data.passwords[0].category, 'Work')
+    assert.equal(data.passwords[0].favorite, undefined)
+  }
+  check((await unlockSecure(v.record, prf)).data)
+  check(await recover(backup(v.record), code))
+  const invite = await createInvite(origin)
+  const packet = await sendCopy(origin, invite.link, invite.offer, v.data)
+  assert(!JSON.stringify(packet).includes('Private category'))
+  check(portable(await receiveCopy(invite, packet)))
+})
 test('random non-extractable vault key, no password fallback, device and recovery separation', async () => {
   const code = recoveryCode(),
     prf = await createKey()
@@ -48,7 +117,10 @@ test('link integrity, cross-origin rejection, altered data, invalid ML-DSA signa
   await assert.rejects(verifyOffer(origin, (await createInvite(origin)).link, offer))
   const badIdentity = createIdentity()
   badIdentity.privateKeys.dsa = src.identity.privateKeys.dsa
-  const invalid = await sendCopy(origin, link, offer, { ...src, identity: badIdentity })
+  const invalid = await sendCopy(origin, link, offer, {
+    ...src,
+    identity: badIdentity,
+  })
   await assert.rejects(receiveCopy(invite, invalid))
   const packet = await sendCopy(origin, link, offer, src)
   assert(!JSON.stringify(packet).includes('not exposed'))
@@ -72,7 +144,10 @@ test('relay rejects unauthorized sends, consumes only once, cleans up on cancel'
   await api('open', { id, offer, read, writer })
   assert.deepEqual(await api('find', { id }), offer)
   await assert.rejects(api('take', { id, read: 'wrong' }))
-  const packet = await sendCopy(origin, link, offer, { ...fixture, identity: createIdentity() })
+  const packet = await sendCopy(origin, link, offer, {
+    ...fixture,
+    identity: createIdentity(),
+  })
   await assert.rejects(api('send', { id, write: 'wrong', packet }))
   await api('send', { id, write: link.write, packet })
   await assert.rejects(api('send', { id, write: link.write, packet }))

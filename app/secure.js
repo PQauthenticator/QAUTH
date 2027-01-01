@@ -2,6 +2,7 @@ import { noteExport } from './health.js'
 import { encode, decode, random, check, bytes } from '../sdk/shared.js'
 import { createIdentity } from '../sdk/device.js'
 import { parseAccount, storageKey } from './vault.js'
+import { organization } from './organize.js'
 
 const to64 = (b) => encode(new Uint8Array(b))
 const format = 'QAUTH/local/2'
@@ -30,25 +31,33 @@ export function portable(data) {
         [6, 8].includes(c.digits) &&
         Number.isInteger(c.period) &&
         c.period >= 10 &&
-        c.period <= 120
+        c.period <= 120,
     )
     return {
       ...parsed,
       algorithm: c.algorithm,
       digits: c.digits,
       period: c.period,
+      ...organization(c),
     }
   })
-  const passwords = data.passwords.map(({ issuer, label, password }) => {
+  const passwords = data.passwords.map((entry) => {
+    const { issuer, label, password } = entry
     check(
       typeof issuer === 'string' &&
         typeof label === 'string' &&
         typeof password === 'string' &&
         issuer.length <= 100 &&
         label.length <= 150 &&
-        password.length <= 2048
+        password.length <= 2048,
     )
-    return { issuer, label, password, id: crypto.randomUUID() }
+    return {
+      issuer,
+      label,
+      password,
+      id: crypto.randomUUID(),
+      ...organization(entry),
+    }
   })
   return { codes, passwords }
 }
@@ -67,7 +76,7 @@ async function unwrap(slot, protector, id, kind) {
     alg(decode(slot.iv, 12), aad(id, kind)),
     'AES-GCM',
     false,
-    ['encrypt', 'decrypt']
+    ['encrypt', 'decrypt'],
   )
 }
 const binding = (slot) => ['passkey', slot.id, slot.input, slot.origin]
@@ -101,7 +110,7 @@ export async function saveSecure({ header, key, data }) {
   const body = await crypto.subtle.encrypt(
     alg(iv, aad(header.id, ['data', header.recovery.iv, header.recovery.cipher])),
     key,
-    bytes(JSON.stringify(data))
+    bytes(JSON.stringify(data)),
   )
   return JSON.stringify({ ...header, iv: encode(iv), body: to64(body) })
 }
@@ -111,7 +120,7 @@ async function read(obj, key) {
   const clear = await crypto.subtle.decrypt(
     alg(decode(obj.iv, 12), aad(id, ['data', recovery.iv, recovery.cipher])),
     key,
-    decode(obj.body)
+    decode(obj.body),
   )
   const data = JSON.parse(new TextDecoder().decode(clear))
   check(Array.isArray(data.codes) && Array.isArray(data.passwords) && data.identity?.privateKeys)

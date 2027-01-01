@@ -380,6 +380,88 @@ nav button.selected {
 .search input {
   color: white;
 }
+.organize-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: -8px 0 20px;
+}
+.organize-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.organize-tabs button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.organize-tabs button[aria-pressed='true'] {
+  color: var(--mint);
+  background: #203b35;
+}
+.organize-bar select {
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 10px;
+  background: #10181e;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 13px;
+  color-scheme: dark;
+}
+.organize-bar select:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.identity .favorite-star {
+  margin-right: -8px;
+}
+.identity .starred {
+  color: #f5c76c;
+}
+.identity .starred svg {
+  fill: currentColor;
+}
+.identity small.entry-category {
+  color: var(--mint);
+  font-size: 11px;
+  margin-top: 4px;
+}
+label.favorite-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+label.favorite-control > input {
+  appearance: auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+@media (max-width: 420px) {
+  .organize-bar {
+    gap: 8px;
+    margin-top: -4px;
+  }
+  .organize-bar select {
+    flex: 1;
+    max-width: calc(100% - 145px);
+  }
+  .identity .favorite-star {
+    margin-right: -11px;
+  }
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

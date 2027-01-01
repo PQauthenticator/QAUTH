@@ -10,6 +10,8 @@ This internal engineering review covers vault protection, sign-in approvals, rec
 
 ## Quick start
 
+**Favorites & categories:** In Codes and Passwords, tap the star to pin an entry above the others. Use Favorites or the category filter to narrow the list; create, change or remove an entry's category in its editor. Categories are reusable names shared between both vault views. The metadata is encrypted with each entry and included in encrypted backups, device transfers and optional cloud sync. Entries from older versions and external imports remain uncategorized until organized. Older clients may discard this new metadata when restoring/syncing; update all clients before using it across devices. No new server data fields are needed.
+
 Use Node.js 24.7 or later. Run the following commands from the root of this repository.
 
 ```sh
